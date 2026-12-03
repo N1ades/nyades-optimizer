@@ -15,7 +15,7 @@ args = parser.parse_args()
 args.capture.mkdir(exist_ok=True, parents=True)
 
 with sync_playwright() as runtime, runtime.chromium.launch(channel="chrome") as browser:
-    page = browser.new_page(locale="ru", viewport={"width": 1200, "height": 850})
+    page = browser.new_page(locale="ru", color_scheme="dark", viewport={"width": 1200, "height": 850})
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.goto(args.url)
@@ -87,7 +87,7 @@ with sync_playwright() as runtime, runtime.chromium.launch(channel="chrome") as 
     node('[data-action=auto-types]').click()
     expect(download).to_be_visible(timeout=90000)
 
-    # Render a controlled set of near-perfect and exact results through the same workbench.
+    # Check the measured range in the same chart users use to select a result.
     page.goto(args.url)
     page.evaluate("""async () => {
       const {createWorkbench} = await import(new URL('src/ui/workbench.js',location.href));
@@ -96,23 +96,41 @@ with sync_playwright() as runtime, runtime.chromium.launch(channel="chrome") as 
       const url = new URL('src/ui/chromatic-loop.webp',location.href).href;
       ui.setSource({name:'scale.webp', kind:'still', mime:'image/webp', url, width:1160, height:520, bytes:4000});
       ui.setFormats([{id:'webp',label:'WebP',kind:'still',ext:'webp',mime:'image/webp'}]);
-      ui.setPoints([55,90,99,99.9,99.99,100].map((score,i)=>({
-        id:'p'+i,score,bytes:1000+500*i,profile:{format:'webp'},stage:'full'
+      window.plotScores = scores => ui.setPoints(scores.map((score,i)=>({
+        id:'p'+i,score,bytes:178000+i**2*8185,profile:{format:'webp'},stage:i%3===0?'full':'sample'
       })),'p2');
     }""")
-    node('.result-options > summary').click()
     chart = node('.tradeoff')
-    for width in (1200, 390):
-        page.set_viewport_size({"width": width, "height": 820})
-        chart.scroll_into_view_if_needed()
-        chart.screenshot(path=args.capture / f"curve-{width}.png")
-        centers = [p.bounding_box()["y"] for p in chart.locator('.plot-point[data-point]').all()
-                   if p.get_attribute("data-point") in ("p2", "p3", "p4", "p5")]
-        gaps = [b-a for a,b in zip(sorted(centers), sorted(centers)[1:])]
-        assert min(gaps)>20 and max(gaps)-min(gaps)<2, gaps
-        labels = sorted((s.bounding_box() for s in chart.locator('.plot-y span').all()), key=lambda b:b["y"])
-        assert all(a["y"]+a["height"]<b["y"] for a,b in zip(labels,labels[1:])), labels
-        assert chart.bounding_box()["width"] <= width
+    ranges = {
+        "clustered": [95, 95.1, 96.5, 98.6, 98.58, 98.8, 92.4, 94.8, 95.7, 99.02,
+                      97.9, 97.5, 98.5, 98.8, 98.01, 97.8, 98.2, 99.35, 98.81, 98.97,
+                      97.9, 99.49, 99.83, 99.83],
+        "narrow": [99.9412, 99.943, 99.946, 99.9495],
+        "wide": [14, 58, 89.99, 99, 99.9, 99.99, 100],
+        "exact": [100, 100, 100],
+    }
+    for name, scores in ranges.items():
+        page.evaluate("window.plotScores", scores)
+        if node('.result-options').get_attribute('open') is None:
+            node('.result-options > summary').click()
+        positions = chart.locator('.plot-point').evaluate_all("points=>points.map(p=>parseFloat(p.style.top))")
+        if name in ("clustered", "narrow"):
+            assert max(positions)-min(positions)>80, positions
+            assert "100%" not in chart.locator('.plot-y span').all_text_contents()
+        elif name == "wide":
+            offsets = [float(chart.locator(f'[data-point=p{i}]').evaluate("p=>parseFloat(p.style.top)")) for i in (3, 4, 5)]
+            assert abs(offsets[0]-2*offsets[1]+offsets[2]) < 0.01
+            assert min(positions)==0
+        else:
+            assert positions == [50, 50, 50]
+        for width in (1200, 390):
+            page.set_viewport_size({"width": width, "height": 820})
+            chart.scroll_into_view_if_needed()
+            chart.screenshot(path=args.capture / f"curve-{name}-{width}.png")
+            labels = sorted((s.bounding_box() for s in chart.locator('.plot-y span').all()), key=lambda b:b["y"])
+            assert all(a["y"]+a["height"]<b["y"] for a,b in zip(labels,labels[1:])), labels
+            assert chart.bounding_box()["width"] <= width
+    page.evaluate("window.plotScores", ranges["clustered"])
     chart.locator('[data-point=p4]').click()
     expect(chart.locator('[data-point=p4]')).to_have_class(re.compile("active"))
     assert not errors, errors

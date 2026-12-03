@@ -540,15 +540,14 @@ export function createWorkbench(root, handlers = {}) {
     const x=(value)=>low===high?50:100*(log?Math.log(Math.max(low,value)/low)/Math.log(high/low):(value-low)/(high-low))
     const goal=settings().goal
     const target=goal.mode==='size'?goal.targetBytes:goal.targetSimilarity*100
-    const scores=valid.map(scoreOf)
-    if(goal.mode==='similarity')scores.push(target)
-    const {position:y,ticks}=similarityScale(scores)
-    const targetInRange=goal.mode==='size'?target>=low&&target<=high:target>=0&&target<=100
+    const {position:y,ticks}=similarityScale(valid.map(scoreOf))
+    const targetPosition=goal.mode==='size'?x(target):y(target)
+    const targetInRange=goal.mode==='size'?target>=low&&target<=high:targetPosition>=0&&targetPosition<=100
     const percent=scorePercent
-    const tickLabels=ticks.map(tick=>`<span style="top:${tick.top}%">${percent(tick.score)}</span>`).join('')
+    const tickLabels=ticks.map(({top,score,digits})=>`<span style="top:${top}%">${digits===undefined?percent(score):score.toLocaleString(language,{maximumFractionDigits:digits})+'%'}</span>`).join('')
     const guides=ticks.map(tick=>`<i class="plot-guide" style="top:${tick.top}%"></i>`).join('')
     const targetLabel=`${t(state.mode==='size'?'sizeLimit':'scoreMinimum')} ${goalLabel()}`
-    const targetMark=targetInRange ? `<i class="chart-target ${state.mode}" style="${state.mode==='size'?'left':'top'}:${state.mode==='size'?x(target):y(target)}%" title="${targetLabel}"></i>`:''
+    const targetMark=targetInRange ? `<i class="chart-target ${state.mode}" style="${state.mode==='size'?'left':'top'}:${targetPosition}%" title="${targetLabel}"></i>`:''
     const groups=new Map()
     for(const point of valid){
       const stage=isFull(point)?'full':'sample'
