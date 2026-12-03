@@ -35,7 +35,7 @@ function redraw(){
   drawRequest=requestAnimationFrame(()=>{
     drawRequest=0;
     const entries=ranked(ui.getSettings());
-    if(followsGoal){const next=entries[0]?.id??null;if(next!==selected){selected=next;activeOutput=null;}}
+    if(followsGoal&&!job){const next=entries[0]?.id??null;if(next!==selected){selected=next;activeOutput=null;}}
     ui.setPoints(entries,selected);
   });
 }
@@ -100,7 +100,7 @@ async function openFile(input){
     const originalUrl=blobURL(input,sourceUrls);
     const actualSvg=!!m.vector;
     let url=originalUrl,displayMime=input.type,posterOnly=false;
-    if(actualSvg || !(await displayable(url,input.type,m.kind,signal))){
+    if(actualSvg || (m.backend!=='browser' && !(await displayable(url,input.type,m.kind,signal)))){
       const playable=await playbackPreview(input,m,{signal});
       const display=playable??await previewSource(input,m,{signal});signal.throwIfAborted();
       url=blobURL(display,sourceUrls);displayMime=display.type||'image/png';posterOnly=!playable&&m.animated;
@@ -109,11 +109,14 @@ async function openFile(input){
     const preferred=m.vector?['svg','svgz']:m.kind==='video'?['native-h264','native-av1','h264','vp9']:m.animated?['webp-animation','apng','gif']:['webp-pro','mozjpeg','oxipng','avif'];
     ui.setSource({...m,name:input.name,bytes:input.size,url,originalMime:m.sourceFormat?.toUpperCase()||input.type||m.mime||m.format,mime:displayMime,posterOnly,kind:m.kind});
     ui.setInitialBudget?.(input.size);
-    ui.setFormats(available,preferred.filter(id=>available.some(f=>f.id===id)));
-    ui.setInventory([...new Map([...(await inventory()),...available].map(f=>[f.id,f])).values()]);
-    if(!isCurrent(controller))return;
+    const defaults=preferred.filter(id=>available.some(f=>f.id===id && !(m.hasAlpha && f.alpha===false)));
+    ui.setFormats(available,defaults.length?defaults:[available[0].id]);
+    const all=await inventory();signal.throwIfAborted();
+    ui.setInventory([...new Map([...all,...available].map(f=>[f.id,f])).values()]);
     if(m.vectorTiming==='unmeasurable')ui.setError(tr('This SVG uses event-driven timing. The optimizer cannot verify the same playback timeline.','В этом SVG время зависит от событий. Проверить совпадение воспроизведения невозможно.'));
-    lastSettings=ui.getSettings();ui.setProgress({state:'idle'});
+    lastSettings=ui.getSettings();
+    if(m.vectorTiming!=='unmeasurable')void runSearch(lastSettings,ui.usesSuggestedBudget());
+    else ui.setProgress({state:'idle'});
     if(m.animated&&m.duration>0)void buildStrip(controller);
   }catch(e){
     if(signal.aborted)return;
@@ -139,15 +142,23 @@ function jobOptions(settings,signal,all=formats.filter(f=>settings.formats.inclu
     goal:goalOf(settings),signal,encode,engineVersion:version,cacheSettings:navigator.userAgent,
     sampleFrames:settings.sampleCount,concurrency:configureTrials(settings.concurrency,meta,file.size,all.length)};
 }
-async function runSearch(settings=ui.getSettings()){
+async function runSearch(settings=ui.getSettings(),suggestedBudget=false){
   if(!file||!settings.formats.length)return;
   clearTimeout(restartTimer);job?.abort();cancelSelection();const controller=job=new AbortController();
   const opts=jobOptions(settings,controller.signal);
+  if(activeOutput && (!settings.formats.includes(activeOutput.point.profile.format)||!meetsGoal(activeOutput.point,opts.goal))){
+    activeOutput=null;selected=null;ui.setSelected(null);ui.setDownload(null);
+  }
   followsGoal=true;lastSettings=settings;ui.setError('');ui.setProgress({state:'searching'});
   try{
     let extend=false;
     do {
-      const result=await startSearch({...opts,extend,budget:Math.max(12,Math.min(150,opts.formats.length*6)),finalists:Math.max(3,Math.min(8,opts.formats.length)),onUpdate(event){
+      let firstPreview;
+      const result=await startSearch({...opts,extend,budget:Math.max(12,Math.min(150,opts.formats.length*6)),finalists:Math.max(3,Math.min(8,opts.formats.length)),onFirstResult(point){
+        if(!isCurrent(controller)||!followsGoal||activeOutput)return;
+        selected=point.id;ui.setPoints(ranked(settings),selected);
+        firstPreview=showResult(point,controller.signal).catch(()=>{});
+      },onUpdate(event){
         if(!isCurrent(controller))return;
         if(event.type==='candidate')keep(event.candidate);
         if(event.type==='candidate'||event.type==='progress'||event.type==='start'){
@@ -157,12 +168,21 @@ async function runSearch(settings=ui.getSettings()){
           ui.setProgress({state:stage,completed:event.completed,total:event.total,message:current?tr(current+' · '+(stage==='verifying'?'full encode':'trial')+pct,current+' · '+(stage==='verifying'?'полный файл':'проба')+pct):undefined});
         }
       }});
+      await firstPreview;
       controller.signal.throwIfAborted();
-      if(result.best&&followsGoal&&activeOutput?.point.id!==result.best.id){selected=result.best.id;ui.setPoints(ranked(settings),selected);await showResult(result.best,controller.signal);}
+      let output=result.best;
+      if(!output && followsGoal && suggestedBudget && result.closest && result.closest.bytes<file.size){
+        output=await measureProfile({...opts,profile:result.closest.profile,stage:'full'});
+        controller.signal.throwIfAborted();
+      }
+      if(output&&followsGoal&&activeOutput?.point.id!==output.id){selected=output.id;ui.setPoints(ranked(settings),selected);await showResult(output,controller.signal);}
       controller.signal.throwIfAborted();
-      if(!result.best&&followsGoal){activeOutput=null;ui.setDownload(null);}
+      if(!output&&followsGoal){activeOutput=null;selected=result.closest?.id??null;ui.setPoints(ranked(settings),selected);ui.setDownload(null);}
       let status;
-      if(!result.best && result.closest){
+      const noSavings=!output && suggestedBudget && result.closest?.bytes>=file.size;
+      if(noSavings){
+        status=tr('The original is already as small as or smaller than the versions tested.','Оригинал уже весит столько же или меньше проверенных вариантов.');
+      }else if(!output && result.closest){
         status=settings.goal.mode==='size'
           ? tr('No verified result fits the size limit. Increase the limit or try another format.','Проверенные файлы пока не достигли цели. Увеличьте лимит размера или выберите другой формат.')
           : tr('No verified result reaches this similarity. Lower the minimum or try another format.','Проверенные файлы пока не достигли цели. Снизьте минимальное сходство или выберите другой формат.');
@@ -171,7 +191,7 @@ async function runSearch(settings=ui.getSettings()){
         const error=result.errors[0];ui.setError(tr(result.errors.length+' trial(s) failed. '+error.profile.format+' — '+error.message,'Не удалось завершить '+result.errors.length+' проб. '+error.profile.format+' — '+error.message));
       }
       if(!settings.continuous||result.exhausted||(!result.sampleJobs&&extend)||(!result.candidates.length&&result.errors.length)){
-        ui.setProgress({state:'done',message:status});break;
+        ui.setProgress({state:'done',message:status,noSavings});break;
       }
       extend=true;
       await new Promise(resolve=>setTimeout(resolve,30));

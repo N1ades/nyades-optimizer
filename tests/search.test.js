@@ -20,6 +20,21 @@ test('size ceiling brackets quantized quality, never selecting an over-budget fi
   assert.ok(result.candidates.every(point => point.stage === 'full' || !point.blob));
 });
 
+test('offers one eligible full download while the search continues', async () => {
+  const published=[];
+  let subsequentMeasurements=0;
+  const result=await startSearch(options({
+    encode:async (_file,p)=>({blob:new Blob([new Uint8Array(100+p.quality*5)]),score:p.quality,sampled:false}),
+    onFirstResult(point){published.push(point);},
+    onUpdate(event){if(published.length && event.type==='candidate')subsequentMeasurements++;}
+  }));
+  assert.equal(published.length,1);
+  assert.equal(published[0].stage,'full');
+  assert.equal(published[0].blob.size,published[0].bytes);
+  assert.ok(published[0].bytes<=505 && subsequentMeasurements>0);
+  assert.ok(result.best.score>=published[0].score);
+});
+
 test('minimum similarity finds the smallest eligible bytes across formats', async () => {
   const formats = [codec, { ...codec, id: 'two' }];
   const result = await startSearch(options({

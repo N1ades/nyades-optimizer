@@ -182,6 +182,7 @@ export async function startSearch(options) {
   const errors = [];
   let sampleJobs = 0, fullJobs = 0, completed = 0, exhausted = false, leaderMedia;
   let total = budget + finalists;
+  let firstResultSent = false;
   const emit = data => options.onUpdate?.({ completed, total, ...data });
   emit({ type: 'start' });
 
@@ -194,6 +195,10 @@ export async function startSearch(options) {
     if (blob && meetsGoal(point, goal) && (!leaderMedia || point.id === leaderMedia.id ||
       rankCandidates([point, leaderMedia], goal)[0] === point)) leaderMedia = point;
     emit({ type: 'candidate', candidate: summary, profile: point.profile, stage: point.stage });
+    if (!firstResultSent && point.stage === 'full' && blob && meetsGoal(point, goal)) {
+      firstResultSent = true;
+      options.onFirstResult?.(point);
+    }
   }
   const cachedGroups = await Promise.all(spaces.flatMap(space => ['sample', 'full'].map(async stage => ({
     space, points: await cache?.list(groups.get(space.format.id)[stage]) ?? []
@@ -230,6 +235,10 @@ export async function startSearch(options) {
       errors.push(detail);
       emit({ type: 'error', ...detail });
     }
+  }
+  if (options.onFirstResult && full.size && !firstResultSent) {
+    const cachedBest = rankCandidates([...full.values()], goal).find(point => meetsGoal(point, goal));
+    if (cachedBest) await run(cachedBest.profile, 'full', true, false);
   }
   while (priorSamples + sampleJobs < budget) {
     abortIfNeeded(signal);

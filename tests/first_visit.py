@@ -25,7 +25,7 @@ with sync_playwright() as pw:
         assert page.locator('.stage').bounding_box()['height']>page.viewport_size['height']*.55
         page.keyboard.press('Escape')
         expect(page.locator('.preview-panel.expanded')).to_have_count(0)
-        expect(page.locator('.settings-body')).to_be_visible()
+        expect(page.locator('.settings-body')).to_be_hidden()
         expect(target_toggle).to_be_hidden()
         page.get_by_role('button',name='Убрать файл').click()
         expect(target_toggle).to_have_attribute('aria-expanded','false')
@@ -81,9 +81,9 @@ with sync_playwright() as pw:
         expect(page.locator('[data-el=size]')).to_have_value('60')
         expect(page.locator('[data-el=unit]')).to_have_value('KB')
         if engine=='chromium':
-            page.get_by_role('button',name='Сжать файл',exact=True).click()
             link=page.get_by_role('link',name='Скачать файл',exact=True)
             expect(link).to_be_visible(timeout=160000)
+            expect(page.locator('[data-media=output]')).to_be_visible()
             with page.expect_download() as downloaded:link.click()
             size=downloaded.value.path().stat().st_size
             assert 0<size<=60000
@@ -98,7 +98,6 @@ with sync_playwright() as pw:
             expect(page.locator('.format-chips')).to_be_hidden()
             expect(page.locator('[data-el=sizeContext]')).to_contain_text('Исходный файл')
             page.screenshot(path=args.capture/'video-panel.png')
-            page.get_by_role('button',name='Сжать файл',exact=True).click()
             page.get_by_role('button',name='Убрать файл').click()
             expect(page.locator('.file-summary')).to_have_count(0)
             expect(page.get_by_role('button',name='Сжать файл',exact=True)).to_be_hidden()

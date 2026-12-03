@@ -1,6 +1,6 @@
 # Using the optimizer
 
-Open a local file or try a built-in example. Enter the required file size, choose **Compress file**, then compare and download the result. If you already know the limit, use **Set a size or quality target first** before opening the file. The theme selector in the header offers light, dark and system modes and remembers the selection.
+Open a local file or try a built-in example. Compression starts automatically. Compare the original with the first verified output and download it while the search continues. If you already know the limit, use **Set a size or quality target first** before opening the file. The theme selector in the header offers light, dark and system modes and remembers the selection.
 
 Use **Remove file** beside the filename to stop the current job and return to the file picker.
 
@@ -15,7 +15,7 @@ Open **Codec library** to distinguish import support from export choices. The di
 
 ## Read the results
 
-The recommended download is the closest measured match within a size limit, or the smallest verified file that meets a similarity target. Its card shows the filename, size, similarity and reason for the choice. Open **Compare versions** to pick another point or row. **Use recommended file** restores the recommendation.
+The recommended download is the closest measured match within a size limit, or the smallest verified file that meets a similarity target. The download bar shows the original and compressed sizes, percentage change, output format and measured similarity. Open **Compare versions** to pick another point or row. **Use recommended file** restores the recommendation.
 
 The chart plots file size horizontally and visual similarity vertically. A curve follows the best measured scores as the size increases. Dashed lines represent exploratory trials and solid lines represent verified encodes. Outputs from different media families have separate curves. Tab to the chart, move between points with the arrow keys, and press Enter to inspect a point. The same selection appears in the keyboard-accessible table.
 
@@ -27,7 +27,7 @@ Expand **How similarity is measured** to see how visual scores are calculated. T
 
 ## Interaction design and verification
 
-The first-launch design uses an operating workspace with one import action, three real sample files and two explicit goals. The comparison area stays in place after import. A desktop sidebar exposes search settings, while the same controls follow the preview on a narrow screen. Native labels, input elements, disclosure controls and a results table support keyboard navigation. English and Russian are included. A browser language match sets the initial locale and a manual selection is remembered.
+The first-launch design uses an operating workspace with one import action, three real sample files and two explicit goals. The comparison area stays in place after import. Compression settings are collapsed below the result on both wide and narrow screens. Native labels, input elements, disclosure controls and a results table support keyboard navigation. English and Russian are included. A browser language match sets the initial locale and a manual selection is remembered.
 
 The design applied Genrich Altshuller’s TRIZ principle of preliminary action to the sample-first search. The expensive full encode is delayed while candidate settings are explored. A cognitive walkthrough covered importing an unfamiliar format, choosing between size and similarity, and identifying which result is ready to download. This was an expert inspection. The resulting changes included exact-byte entry, visibly different trial and verified points, and an explicit full-output action.
 

@@ -85,6 +85,7 @@ def test_workbench(capture_dir=None):
             expect(by("dialog")).to_have_count(0)
             by("button", name="Image", exact=True).click()
             expect(by("img", name="Original preview")).to_be_visible()
+            by("button",name="Compression settings").click()
             assert page.evaluate("ui.getSettings().goal.targetBytes")==58000
             size_slider=page.get_by_label("Adjust size limit")
             size_slider.fill("5")
@@ -93,13 +94,14 @@ def test_workbench(capture_dir=None):
             page.evaluate("ui.setInitialBudget(500)")
             assert page.evaluate("ui.getSettings().goal.targetBytes")==100000
             assert page.evaluate("ui.getSettings().locks.scale && ui.getSettings().locks.fps")
-            by("radio", name="Similarity").check()
+            by("radio", name="Similarity").locator("..").click()
             page.get_by_label("Minimum similarity", exact=True).first.fill("93.2")
             by("button", name="Compress file").click()
             expect(by("button", name="Pause search")).to_be_enabled()
             by("button", name="Pause search").click()
             expect(by("button", name="Resume search")).to_be_enabled()
             assert abs(page.evaluate("events.find(e=>e.name==='search').value.goal.targetSimilarity")-.932)<1e-10
+            page.get_by_label("Comparison view").select_option("swipe")
             page.get_by_label("Comparison divider").fill("73")
             assert page.locator(".stage").evaluate("n=>n.style.getPropertyValue('--wipe')")=="73%"
             page.get_by_label("Comparison view").select_option("split")
@@ -173,7 +175,7 @@ def test_workbench(capture_dir=None):
             expect(page.locator('[download]')).to_have_count(0)
             page.evaluate("""()=>ui.setPreview({url:'./assets/chromatic-motion.mp4?next',mime:'video/mp4',kind:'video'})""")
             page.wait_for_function("document.querySelector('video[data-media=output]')!==playingOutput && document.querySelector('video[data-media=output]').currentTime>before && !document.querySelector('video[data-media=output]').paused")
-            expect(page.locator('.view-caption.right')).to_have_text('Encoded')
+            expect(page.locator('.view-caption.right')).to_have_text('After')
             assert not errors, errors
             browser.close()
     finally:

@@ -23,6 +23,9 @@ def run(url, evidence):
         uploads=[]
         page.on("request",lambda req:uploads.append((req.method,req.url)) if req.method not in ["GET","HEAD"] else None)
         def select_only(codec):
+            page.locator('[data-action=entry-target]').click()
+            if page.locator('[data-action=stop]').is_visible():
+                page.locator('[data-action=stop]').click()
             page.locator(".format-disclosure:not([open]) > summary").click()
             page.locator('[data-action=all-formats]').click()
             # A partial previous selection becomes "all"; a second click clears it.
@@ -70,9 +73,9 @@ def run(url, evidence):
         expect(page.locator('.stage')).to_have_css('--wipe','27%')
         # Opening a measured curve point restores its profile for manual adjustment.
         expect(page.get_by_role('heading',name='Recommended file')).to_be_visible()
-        expect(page.locator('.current-result .goal-note')).to_contain_text('60 KB')
         expect(page.locator('.tradeoff')).to_be_hidden()
         page.locator('.result-options > summary').click()
+        expect(page.locator('.choice-reason')).to_contain_text('60 KB')
         rows=page.locator('tbody button')
         rows.nth(min(1,rows.count()-1)).click()
         page.locator('a[download]').wait_for(timeout=60000)
@@ -91,7 +94,7 @@ def run(url, evidence):
         complete()
         stats['similarityRows']=page.locator('tbody tr').count()
         stats['similaritySelected']=page.locator('.current-result').inner_text()
-        expect(page.locator('.current-result .goal-note')).to_contain_text('at least 92%')
+        expect(page.locator('.choice-reason')).to_contain_text('at least 92%')
         assert float(page.locator('tr.is-selected td').nth(2).inner_text().rstrip('%'))>=92
         page.screenshot(path=evidence/'desktop-live.png',full_page=True)
         demo('video')

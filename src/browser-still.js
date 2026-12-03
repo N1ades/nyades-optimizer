@@ -13,7 +13,9 @@ export async function inspectBrowserStill(file,signal) {
       if(head.getUint32(12)===0x56503858){
         if(head.getUint8(20)&2)return null;
         hasAlpha=!!(head.getUint8(20)&16);
-      }
+      }else if(head.getUint32(12)===0x5650384c && head.byteLength>=25){
+        hasAlpha=Boolean(head.getUint8(24)&16);
+      }else if(head.getUint32(12)===0x56503820)hasAlpha=false;
     }else{
       if(head.byteLength<26||head.getUint32(0)!==0x89504e47)return null;
       hasAlpha=[4,6].includes(head.getUint8(25));
