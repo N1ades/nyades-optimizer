@@ -25,7 +25,7 @@ Chrome 158.0.8127.91 on Windows opened these 14 files through the application's 
 
 The preview worker applies image orientation and fits the developed image inside the requested display size. A request for a 640-pixel long edge produces a PNG with that long edge and the source aspect ratio. Full-resolution processing remains available to encoders. The Nikon P1000 also completed a JPEG export at 10% scale, which reopened at 462 × 347 pixels.
 
-To check the distinction between RAW development and a camera preview, the test erases the three embedded JPEG payloads in a temporary copy of the Nikon NRW. It compares every decoded RGBA byte of the 640-pixel image with the original file's output. ImageMagick exposes a separate thumbnail-extraction option in its RAW reader. [Reader and thumbnail paths](https://github.com/ImageMagick/ImageMagick/blob/7.1.2-35/coders/dng.c#L687-L704).
+To check the distinction between RAW development and a camera preview, the test erased the three embedded JPEG payloads in a temporary copy of the Nikon NRW. They occupied 5,464, 388,800 and 1,730,381 bytes. The 640-pixel preview had the same decoded RGBA SHA-256 digest before and after the edit. The normal manual-encode workflow also downloaded a 5,525-byte JPEG from this camera. ImageMagick exposes a separate thumbnail-extraction option in its RAW reader. [Reader and thumbnail paths](https://github.com/ImageMagick/ImageMagick/blob/7.1.2-35/coders/dng.c#L687-L704).
 
 The table covers the named camera and recording mode for each fixture. Other bodies, sensor modes and compression variants may use different layouts under the same extension. PEF has an existing reader mapping and was outside this corpus.
 

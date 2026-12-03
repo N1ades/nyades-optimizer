@@ -45,6 +45,7 @@ function videoConfig(format, profile, fps) {
 }
 
 async function available(metadata, file) {
+  if(typeof OffscreenCanvas==='undefined')return [];
   let input;
   try {
     let audio;

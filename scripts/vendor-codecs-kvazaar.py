@@ -22,4 +22,9 @@ cmd=[args.emcc,"-O3","-DNDEBUG","-std=gnu11","-DKVZ_BIT_DEPTH=8",
      "-o",str(dest/"kvazaar.js")]
 subprocess.run(cmd,check=True)
 shutil.copyfile(src.parent/"LICENSE",dest/"LICENSE")
+emroot=Path(shutil.which(args.emcc) or args.emcc).resolve().parent
+notices=[]
+for name in ["LICENSE","system/lib/libc/musl/COPYRIGHT","system/lib/compiler-rt/LICENSE.TXT"]:
+    notices.extend(["Emscripten 3.1.74 / "+name,(emroot/name).read_text(encoding="utf-8"),""])
+(dest/"NOTICES.txt").write_text("\n".join(notices),encoding="utf-8")
 

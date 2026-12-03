@@ -27,10 +27,10 @@ export function createWorkbench(root, handlers = {}) {
   if (!['ru','en'].includes(language)) language = navigator.language.toLowerCase().startsWith('ru') ? 'ru' : 'en'
   const state = {
     source:null, formats:[], inventory:null, imports:[], libraryTab:'output', samples:[], sampleIndex:-1, samplePreview:null, points:[], selectedId:null,
-    preview:null, download:null, progress:{state:'idle'}, error:'',
+    preview:null, previewStale:false, download:null, progress:{state:'idle'}, error:'',
     mode:'size', size:1, unit:'MB', similarity:95, formatsSelected:[], editFormat:'',
     values:{}, locks:{scale:true,fps:true,codec:false}, sampleCount:4, scale:100, fps:0,
-    view:'swipe', zoom:'fit', wipe:50, showAll:false, expert:false, continuous:false, targetEdited:false, expanded:false, playing:false, audio:'muted'
+    view:'swipe', zoom:'fit', wipe:50, showAll:false, expert:false, continuous:false, concurrency:0, targetEdited:false, expanded:false, playing:false, audio:'muted'
   }
   const localized = value => value && typeof value === 'object' ? value[language] || value.en || value.ru || '' : value
   const t = key => phrases[key]?.[language === 'ru' ? 1 : 0] ?? key
@@ -52,7 +52,7 @@ export function createWorkbench(root, handlers = {}) {
     }
     return {
       goal:{mode:state.mode,targetBytes:Math.max(1,Math.round(state.size * ({B:1,KB:1000,MB:1e6,GB:1e9}[state.unit]))),targetSimilarity:state.similarity/100},
-      formats:[...state.formatsSelected], profile, continuous:state.continuous, baseByFormat:Object.fromEntries(Object.entries(state.values).map(([id,values])=>[id,{...values}])), expert:state.expert, locks:{...state.locks}, sampleCount:state.sampleCount
+      formats:[...state.formatsSelected], profile, continuous:state.continuous, concurrency:state.concurrency, baseByFormat:Object.fromEntries(Object.entries(state.values).map(([id,values])=>[id,{...values}])), expert:state.expert, locks:{...state.locks}, sampleCount:state.sampleCount
     }
   }
   const changed = () => { renderActions(); if(state.points.length)renderResults(); call('onSettings',settings()) }
@@ -61,8 +61,7 @@ export function createWorkbench(root, handlers = {}) {
     document.title = `${t('title')} · Nyades`
     root.innerHTML = `
       <header class="masthead"><div class="mast-inner">
-        <div class="brand"><img src="./src/ui/mark.svg" width="32" height="32" alt=""><span>Nyades</span></div>
-        <span class="mast-separator"></span><span class="mast-app">Optimizer</span>
+        <div class="brand"><img src="./src/ui/nyades-lab.svg" width="142" height="25" alt="Nyades Lab"></div>
         <div class="mast-actions">${uiButton('library','library','book','mast-link')}
           <span class="mast-separator"></span><label class="locale">${icon('globe',16)}
             <select data-el="language" aria-label="${t('language')}"><option value="en">EN</option><option value="ru">RU</option></select>${icon('chevron',13)}
@@ -174,6 +173,7 @@ export function createWorkbench(root, handlers = {}) {
   }
   function renderExpert() {
     const f=formatById(state.editFormat)
+    const maxWorkers=Math.max(1,Math.min(32,navigator.hardwareConcurrency||2))
     const motion=state.source && state.source.kind!=='still' && (state.source.duration>0||['animation','video'].includes(state.source.kind))
     const row=(key,name,input)=>`<div class="expert-row"><label for="ny-${key}">${t(name)}</label>${input}</div>`
     const slider=(key,name,min,max,step=1)=>`<input class="param-slider" type="range" data-for-field="${key}" aria-label="${t(name)} · ${t('slider')}" min="${min}" max="${max}" step="${step}" value="${state[key]}">`
@@ -185,6 +185,8 @@ export function createWorkbench(root, handlers = {}) {
       ${motion && !state.source.vector?`${row('fps','fpsHint',`<input ${nativeData('fps')} type="number" min="0" max="120" step="0.1" value="${state.fps}">`)}${slider('fps','fps',0,120,.1)}${lock('fps','fixFps')}`:''}
       ${motion?`${row('sampleCount','sampleCount',`<input ${nativeData('sampleCount')} type="number" min="1" max="24" step="1" value="${state.sampleCount}">`)}${slider('sampleCount','sampleCount',1,24)}`:''}
       ${(f?.controls || []).length ? `<div class="codec-params">${f.controls.map(c=>codecControl(f,c)).join('')}${lock('codec','fixCodec')}</div>` : ''}
+      ${row('concurrency','concurrency',`<div class="unit-input"><input ${nativeData('concurrency')} type="number" min="0" max="${maxWorkers}" step="1" value="${state.concurrency}"><span data-el="autoWorkers">${state.concurrency?'':t('auto')}</span></div>`)}
+      ${slider('concurrency','concurrency',0,maxWorkers)}
       <label class="check-line continuous"><input type="checkbox" data-el="continuous" ${state.continuous?'checked':''}>${t('continuous')}</label>
       ${handlers.onManual ? uiButton('manual','manual','play','button secondary manual-button',!f||!state.source?'disabled':'') : ''}`
   }
@@ -214,6 +216,16 @@ export function createWorkbench(root, handlers = {}) {
   function renderError() {
     const box=el('error'); box.hidden=!state.error
     box.innerHTML=state.error ? `<span>${esc(localized(state.error))}</span>${iconButton('dismiss-error','dismiss','close')}`:''
+  }
+  function importNote(source){
+    if(!source.importNote)return ''
+    if(language!=='ru'||typeof source.importNote!=='string')return localized(source.importNote)
+    const type=String(source.sourceFormat||'').toUpperCase()
+    if(['PDF','AI'].includes(type))return `Первая страница из ${source.pages||1} растеризована на белом фоне при 96 dpi (${source.width} × ${source.height} px).`
+    if(['EMF','WMF','EMZ','WMZ'].includes(type))return source.vector?
+      `${type} преобразован в SVG. Векторные фигуры сохранены, растровые фрагменты встроены.`:
+      `${type} растеризован при ${source.width} × ${source.height} px для сохранения отрисовки метафайла.`
+    return source.importNote
   }
   function renderPreview() {
     const oldFocus=el('previewPanel')?.contains(document.activeElement)?document.activeElement:null
@@ -248,7 +260,7 @@ export function createWorkbench(root, handlers = {}) {
     }
     const draw=(s,role)=>`<div class="media-layer">${media(s,role)}</div>`
     const tag=(role, cls='')=>`<span class="view-caption ${cls}">${t(role)}</span>`
-    const sourceLabel=sample?'sourceFrame':source.posterOnly?'sourcePoster':'original'; const outputLabel=state.preview?.sampled?'samplePreview':state.preview?.posterOnly?'outputPoster':'encoded'
+    const sourceLabel=sample?'sourceFrame':source.posterOnly?'sourcePoster':'original'; const outputLabel=state.previewStale?'previous':state.preview?.sampled?'samplePreview':state.preview?.posterOnly?'outputPoster':'encoded'
     const pane=(contents,cls='')=>`<div class="view-pane ${cls}"><div class="media-scroll"><div class="plane-wrap"><div class="comparison-plane">${contents}</div></div></div></div>`
     let markup
     if (!showOutput||state.view==='sourceOnly') {
@@ -275,7 +287,7 @@ export function createWorkbench(root, handlers = {}) {
     const videoDuration=Number(source.duration)||Number(state.preview?.duration)||0
     const audioChoices=videos.length ? `<select data-el="audio" aria-label="${t('audio')}" title="${t('audio')}"><option value="muted">${t('muted')}</option>${videos.map(v=>`<option value="${v.dataset.media}">${t(v.dataset.media==='source'?'sourceAudio':'outputAudio')}</option>`).join('')}</select>` : ''
     const playback=videos.length && !sample ? `<div class="playback">${iconButton('play','play','play')}<input data-el="seek" type="range" min="0" max="${videoDuration||1}" value="0" step="0.01" aria-label="${t('seek')}"><output data-el="time">${seconds(0)} / ${seconds(videoDuration)}</output>${audioChoices}</div>` : ''
-    footer.innerHTML=`${playback}<div class="source-bar"><span class="file-icon">${icon('file',18)}</span><div class="file-summary"><strong>${esc(source.name || t('file'))}</strong><span>${esc([source.width&&source.height?`${source.width} × ${source.height}`:'',source.originalMime||source.format||source.mime||'',Number.isFinite(source.bytes)?`${source.bytes.toLocaleString(language)} B`:'',source.frames>1?`${source.frames} ${t('frameUnits')}`:'',source.fps>0?`${Number(source.fps.toFixed(2))} fps`:'',source.duration>0?`${Number(source.duration.toFixed(2))} ${t('seconds')}`:''].filter(Boolean).join(' · '))}</span></div>${uiButton('open','replace','upload','replace-button')}</div>`
+    footer.innerHTML=`${playback}<div class="source-bar"><span class="file-icon">${icon('file',18)}</span><div class="file-summary"><strong>${esc(source.name || t('file'))}</strong><span>${esc([source.width&&source.height?`${source.width} × ${source.height}`:'',source.originalMime||source.format||source.mime||'',Number.isFinite(source.bytes)?`${source.bytes.toLocaleString(language)} B`:'',source.frames>1?`${source.frames} ${t('frameUnits')}`:'',source.fps>0?`${Number(source.fps.toFixed(2))} fps`:'',source.duration>0?`${Number(source.duration.toFixed(2))} ${t('seconds')}`:''].filter(Boolean).join(' · '))}</span></div>${uiButton('open','replace','upload','replace-button')}</div>${source.importNote?`<p class="import-note">${esc(importNote(source))}</p>`:''}`
     if(el('audio')) {
       el('audio').value=videos.some(v=>v.dataset.media===state.audio)?state.audio:'muted'
       videos.forEach(v=>{v.muted=v.dataset.media!==el('audio').value})
@@ -430,11 +442,18 @@ export function createWorkbench(root, handlers = {}) {
       }).join('')}</div></section>`).join('')}
       <nav class="library-links" aria-label="${t('documentation')}"><a href="${base}/blob/main/docs/FORMATS.md" target="_blank" rel="noopener noreferrer">${t('formatDocs')}</a><a href="${base}/blob/main/docs/RESEARCH.md" target="_blank" rel="noopener noreferrer">${t('researchDocs')}</a><a href="${base}" target="_blank" rel="noopener noreferrer">GitHub</a></nav>`
   }
+  function markPrevious(){
+    state.download=null
+    if(!state.preview)return
+    state.previewStale=true
+    const caption=el('stage').querySelector('.view-caption.right')
+    if(caption)caption.textContent=t('previous')
+  }
   function choosePoint(id) {
     const match=state.points.find(p=>String(p.id)===String(id))
     if(!match) return
     if(String(state.selectedId)!==String(match.id)) {
-      state.selectedId=match.id; state.download=null; state.preview=null; renderResults(); renderPreview()
+      state.selectedId=match.id;markPrevious();renderResults()
     }
     restoreProfile(match.profile);call('onPoint',match.id)
   }
@@ -529,9 +548,10 @@ export function createWorkbench(root, handlers = {}) {
       changed();return
     }
     if(key==='editFormat'){state.editFormat=input.value;renderExpert();changed();return}
-    if(['scale','fps','sampleCount'].includes(key)){
+    if(['scale','fps','sampleCount','concurrency'].includes(key)){
       const val=clamp(num(input.value,state[key]),Number(input.min),Number(input.max))
-      state[key]=key==='sampleCount'?Math.round(val):val
+      state[key]=['sampleCount','concurrency'].includes(key)?Math.round(val):val
+      if(key==='concurrency')el('autoWorkers').textContent=state.concurrency?'':t('auto')
       input.value=state[key];const slider=el('expertBody').querySelector(`[data-for-field="${key}"]`);if(slider)slider.value=state[key];changed();return
     }
     if(input.dataset.lock){state.locks[input.dataset.lock]=input.checked;changed();return}
@@ -593,7 +613,7 @@ export function createWorkbench(root, handlers = {}) {
     },
     setProfile:restoreProfile,
     setSource(source){
-      state.source=source||null;state.samples=[];state.sampleIndex=-1;state.samplePreview=null;state.preview=null;state.download=null
+      state.source=source||null;state.samples=[];state.sampleIndex=-1;state.samplePreview=null;state.preview=null;state.previewStale=false;state.download=null
       state.points=[];state.selectedId=null;state.error='';state.showAll=false;state.zoom='fit';state.expanded=false;state.progress={state:'idle'}
       state.fps=0;state.audio='muted'
       syncSizeRange();renderPreview();renderResults();renderExpert();renderError();renderProgress()
@@ -616,16 +636,37 @@ export function createWorkbench(root, handlers = {}) {
     setPoints(points,selectedId){
       state.points=Array.isArray(points)?points:[]
       if(selectedId!==undefined && String(selectedId)!==String(state.selectedId)) {
-        state.selectedId=selectedId;state.download=null;state.preview=null;renderPreview()
+        state.selectedId=selectedId;markPrevious()
       }
-      if(state.selectedId!=null&&!selectedPoint()){state.selectedId=null;state.download=null;state.preview=null;renderPreview()}
+      if(state.selectedId!=null&&!selectedPoint()){state.selectedId=null;markPrevious()}
       renderResults()
     },
     setSelected(id){
-      if(String(id)!==String(state.selectedId)){state.download=null;state.preview=null;state.selectedId=id;renderPreview()}
+      if(String(id)!==String(state.selectedId)){state.selectedId=id;markPrevious()}
       renderResults()
     },
-    setPreview(output){state.preview=output||null;renderPreview()},
+    setPreview(output){
+      const previous=state.preview
+      state.preview=output||null;state.previewStale=false
+      if(output && previous?.url===output.url && previous?.sampled===output.sampled && previous?.posterOnly===output.posterOnly){
+        const caption=el('stage').querySelector('.view-caption.right')
+        if(caption)caption.textContent=t(output.sampled?'samplePreview':output.posterOnly?'outputPoster':'encoded')
+        return
+      }
+      const oldVideo=el('stage').querySelector('video')
+      const at=oldVideo?.currentTime||0,playing=oldVideo&&!oldVideo.paused&&!oldVideo.ended
+      renderPreview()
+      if(!output||state.sampleIndex>=0||(!at&&!playing))return
+      const media=[...el('stage').querySelectorAll('video')]
+      for(const video of media){
+        const restore=()=>{
+          if(!video.isConnected)return
+          if(Number.isFinite(video.duration))video.currentTime=Math.min(at,video.duration)
+          if(playing)video.play().then(()=>{if(video.isConnected){state.playing=true;updatePlay()}}).catch(()=>{})
+        }
+        if(video.readyState>=1)restore();else video.addEventListener('loadedmetadata',restore,{once:true})
+      }
+    },
     setProgress(progress){
       const prev=state.progress.state
       state.progress=progress||{state:'idle'};renderProgress()

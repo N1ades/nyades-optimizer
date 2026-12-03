@@ -33,7 +33,7 @@ const ui=window.ui=createWorkbench(document.querySelector('#app'),{
   onDemo(type){report('demo',type);open()},
   onSearch(s){report('search',s);ui.setProgress({state:'searching',completed:1,total:2});ui.setPoints(metrics,'sample1');ui.setPreview({...output,sampled:true})},
   onStop(){report('stop');ui.setProgress({state:'paused'})},
-  onPoint(id){report('point',id);ui.setPreview(output);if(id==='full2')ui.setDownload({url:art,name:'chromatic-loop.webp'})},
+  onPoint(id){report('point',id);if(window.holdPreview)return;ui.setPreview(output);if(id==='full2')ui.setDownload({url:art,name:'chromatic-loop.webp'})},
   onExport(id){report('export',id);ui.setPreview(output);ui.setDownload({url:art,name:'chromatic-loop.webp'})},
   onSettings(s){report('settings',s)}, onManual(s){report('manual',s)}, onSample(index){report('frame',index)}
 });
@@ -114,6 +114,9 @@ def test_workbench(capture_dir=None):
             if capture_dir:
                 page.screenshot(path=capture_dir/"desktop-comparison.png",full_page=True)
             page.get_by_text("Expert controls",exact=True).click()
+            assert page.evaluate("ui.getSettings().concurrency")==0
+            page.locator('[data-for-field=concurrency]').fill('2')
+            assert page.evaluate("ui.getSettings().concurrency")==2
             assert not page.evaluate("ui.getSettings().continuous")
             page.get_by_label("Keep refining until stopped").check()
             assert page.evaluate("ui.getSettings().continuous")
@@ -134,6 +137,25 @@ def test_workbench(capture_dir=None):
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             if capture_dir:
                 page.screenshot(path=capture_dir/"mobile-initial.png",full_page=True)
+            page.locator('[data-el=language]').select_option("en")
+            page.evaluate("""()=>{
+                window.holdPreview=true;
+                const src={url:'./assets/chromatic-motion.mp4',name:'motion.mp4',kind:'video',mime:'video/mp4',width:512,height:288,duration:3,bytes:100299}
+                ui.setSource(src);ui.setPoints(['p1','p2','p3'].map((id,i)=>({id,bytes:10+i,score:95+i,profile:{format:'h264'},stage:'full'})),'p1');
+                ui.setPreview(src);ui.setDownload({url:src.url,name:'previous.mp4'});
+                window.playingOutput=document.querySelector('video[data-media=output]');
+            }""")
+            page.get_by_role('button',name='Play',exact=True).click()
+            page.wait_for_function('playingOutput.currentTime>.15 && !playingOutput.paused')
+            page.evaluate("""()=>{window.before=playingOutput.currentTime;ui.setSelected('p2');ui.setProgress({state:'searching'});}""")
+            page.locator('tbody button').nth(2).click()
+            page.wait_for_function('playingOutput.currentTime>before+.1')
+            assert page.evaluate("document.querySelector('[data-media=output]')===playingOutput && !playingOutput.paused")
+            expect(page.locator('.view-caption.right')).to_have_text('Previous result')
+            expect(page.locator('[download]')).to_have_count(0)
+            page.evaluate("""()=>ui.setPreview({url:'./assets/chromatic-motion.mp4?next',mime:'video/mp4',kind:'video'})""")
+            page.wait_for_function("document.querySelector('video[data-media=output]')!==playingOutput && document.querySelector('video[data-media=output]').currentTime>before && !document.querySelector('video[data-media=output]').paused")
+            expect(page.locator('.view-caption.right')).to_have_text('Encoded')
             assert not errors, errors
             browser.close()
     finally:

@@ -1,12 +1,9 @@
 import {createWorkerRunner} from '../worker-runner.js';
+import {workerLimit} from '../parallelism.js';
 export {formats} from './formats.js';
 export {scorePixels, timestampsForSamples} from './metric.js';
 
-// A WASM heap and the open media cache belong to each worker. Keep the pool small on mobile.
-const cores=globalThis.navigator?.hardwareConcurrency || 2;
-const memory=globalThis.navigator?.deviceMemory || 4;
-const limit=cores>=6 && memory>=4 ? 3 : cores>=4 && memory>=2 ? 2 : 1;
-const run=createWorkerRunner(new URL('./bootstrap.js',import.meta.url),limit);
+const run=createWorkerRunner(new URL('./bootstrap.js',import.meta.url),workerLimit);
 const files=new WeakMap();
 let nextFile=0;
 function request(method,file,profile,{signal,onProgress,...options}={}) {

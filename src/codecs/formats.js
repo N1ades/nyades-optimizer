@@ -8,7 +8,7 @@ const colors = range('colors', 'Palette colors', 4, 256, 256);
 const audio = range('audioBitrate', 'Audio bitrate (kbps)', 32, 320, 128);
 const interval = range('keyInterval', 'Keyframe interval (frames)', 1, 600, 120);
 const x26x = [quality, select('preset', 'Encoder preset', ['ultrafast','superfast','veryfast','faster','fast','medium','slow'], 'veryfast'), interval, audio];
-const vpx = [quality, range('speed', 'Encoding speed', 0, 5, 4), interval, audio];
+const vpx = [quality, range('speed', 'Encoding speed', 0, 5, 4), interval,range('audioBitrate','Opus bitrate (kbps)',32,256,128)];
 const still = (id, label, mime, controls, alpha = true, ext = id) => ({id, label, mime, ext, controls, alpha, kind: 'still'});
 const animation = (id, label, mime, ext, controls) => ({id, label, mime, ext, controls, alpha:true, kind:'animation'});
 const video = (id, label, mime, ext, controls, alpha = false) => ({id, label, mime, ext, controls, alpha, kind:'video'});
@@ -36,13 +36,13 @@ export const formats = [
   video('ffv1','FFV1 lossless / Matroska','video/x-matroska','mkv',[select('coder','Entropy coding',['rice','range'],'range')],true),
   video('prores','Apple ProRes / MOV','video/quicktime','mov',[select('proresProfile','ProRes profile',['proxy','lt','standard','hq','4444'],'4444')],true),
   video('mjpeg','Motion JPEG / AVI','video/x-msvideo','avi',[quality]),
-  video('theora','Theora / Ogg','video/ogg','ogv',[quality,interval,audio]),
+  video('theora','Theora / Ogg','video/ogg','ogv',[quality,interval,range('audioQuality','Vorbis audio quality',0,10,5)]),
   video('wmv','WMV2 / ASF','video/x-ms-wmv','wmv',[quality,interval,audio]),
   video('h263','H.263+ / AVI','video/x-msvideo','avi',[quality,interval,audio]),
   video('dv','DV PAL / AVI (720 × 576, 25 fps)','video/x-msvideo','avi',[]),
   video('dnxhr','Avid DNxHR / MOV (minimum 256 × 120)','video/quicktime','mov',[select('dnxProfile','DNxHR profile',['dnxhr_lb','dnxhr_sq','dnxhr_hq','dnxhr_hqx','dnxhr_444'],'dnxhr_sq')]),
   video('cineform','GoPro CineForm / MOV','video/quicktime','mov',[range('cineQuality','CineForm quality',0,12,8)],true),
-  video('huffyuv','HuffYUV / AVI','video/x-msvideo','avi',[range('predictor','Predictor (left / plane / median)',0,2,0)],true),
+  video('huffyuv','HuffYUV / AVI','video/x-msvideo','avi',[select('predictor','Predictor',['left','plane'],'left')],true),
   video('utvideo','Ut Video / AVI','video/x-msvideo','avi',[range('predictor','Predictor (none / left / gradient / median)',0,3,1)],true),
   video('qtrle','QuickTime Animation / MOV','video/quicktime','mov',[],true),
   video('mjp2','Motion JPEG 2000 / MOV','video/quicktime','mov',[range('ratio','Compression ratio',1,60,8)]),

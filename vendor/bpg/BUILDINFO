@@ -1,0 +1,5 @@
+libbpg 0.9.8 from https://bellard.org/bpg/libbpg-0.9.8.tar.gz (sha256 c0788e23bdf1a7d36cb4424ccb2fae4c7789ac94949563c4ad0e2569d3bf0095)
+compiler: emcc (Emscripten gcc/clang-like replacement + linker emulating GNU ld) 6.0.9-git (4e4223852a0835923411059a3929907d7df1232e) (/usr/lib/emscripten)
+built: 2026-10-07T23:28:48+00:00
+4ab8048e43436e2c825a084cd7c485e992accc9c62dcda7e31232f75f47e66d5  libbpg.mjs
+c76a17f7e7583c43f1f1fcc1787b6213ce5c0b3607a5dd98aa69455072565204  libbpg.wasm

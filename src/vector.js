@@ -1,5 +1,6 @@
 import {scorePixels} from './codecs/metric.js'
 import {createWorkerRunner} from './worker-runner.js'
+import {createSurface,pngBlob} from './dom-canvas.js'
 
 const NS='http://www.w3.org/2000/svg'
 const controls=[
@@ -128,6 +129,10 @@ async function documentData(file) {
 export async function inspectVector(file,{signal}={}) {
   abort(signal);const {metadata}=await documentData(file);abort(signal);return {...metadata}
 }
+export async function vectorImage(file,{signal}={}) {
+  abort(signal);const {text}=await documentData(file);abort(signal)
+  return new Blob([text],{type:'image/svg+xml'})
+}
 
 function snapshot(text,metadata,time) {
   const doc=parseXml(text),root=doc.documentElement
@@ -156,7 +161,7 @@ async function raster(text,metadata,time,w,h,signal) {
   signal?.addEventListener('abort',cancel,{once:true})
   try {
     img.src=url;await img.decode();abort(signal)
-    const canvas=new OffscreenCanvas(w,h)
+    const canvas=createSurface(w,h)
     const ctx=canvas.getContext('2d',{willReadFrequently:true})
     ctx.drawImage(img,0,0,w,h)
     return {canvas,pixels:ctx.getImageData(0,0,w,h).data}
@@ -168,7 +173,7 @@ export async function previewVector(file,metadata,{signal,time=0,maxEdge=1600}={
   if(time>0&&meta.vectorTiming==='unmeasurable')throw new Error(meta.reason)
   const [w,h]=geometry(meta,maxEdge)
   const {canvas}=await raster(src.text,meta,time,w,h,signal)
-  return canvas.convertToBlob({type:'image/png'})
+  return pngBlob(canvas)
 }
 
 export async function encodeVector(file,profile,{signal,onProgress,sampleFrames}={}) {
@@ -202,7 +207,7 @@ export async function encodeVector(file,profile,{signal,onProgress,sampleFrames}
     const b=await raster(decoded.text,decoded.metadata,times[i],w,h,signal)
     decodeMs+=performance.now()-started
     score+=scorePixels(a.pixels,b.pixels,w,h)
-    if(i===Math.floor(times.length/2))[reference,preview]=await Promise.all([a.canvas.convertToBlob(),b.canvas.convertToBlob()])
+    if(i===Math.floor(times.length/2))[reference,preview]=await Promise.all([pngBlob(a.canvas),pngBlob(b.canvas)])
     onProgress?.(.4+.6*(i+1)/times.length)
   }
   abort(signal)

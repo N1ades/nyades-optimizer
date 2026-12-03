@@ -1,15 +1,16 @@
 import {inputInventory} from './input-inventory.js';
 import {createWorkbench} from './ui/workbench.js';
-import {inspect,previewSource,encode,formatsFor,inventory} from './media.js';
+import {inspect,previewSource,playbackPreview,encode,formatsFor,inventory} from './media.js';
 import {startSearch,measureProfile,rankCandidates,meetsGoal} from './search/index.js';
 import {timestampsForSamples} from './codecs/metric.js';
+import {configureTrials} from './parallelism.js';
 
 const root=document.querySelector('#app');
 let file=null,meta=null,formats=[],sourceController=null,job=null,selectionJob=null,sampleJob=null;
 let activeOutput=null,selected=null,followsGoal=true,points=new Map(),sampleTimes=[],drawRequest=0,restartTimer=0;
 let sourceUrls=[],outputUrls=[],sampleUrls=[],revision=0,lastSettings=null;
 let sliderJob=null;
-const version='nyades-optimizer-1.0-metric-4';
+const version='nyades-optimizer-1.0-metric-5';
 const tr=(en,ru)=>({en,ru});
 const msg=(error)=>error?.message||String(error);
 const blobURL=(blob,owner)=>{const u=URL.createObjectURL(blob);owner.push(u);return u;};
@@ -20,7 +21,7 @@ const goalOf=s=>({type:s.goal.mode,value:s.goal.mode==='size'?s.goal.targetBytes
 const rows=()=>Array.from(points.values());
 function list(settings){
   const formatsSet=new Set(settings.formats);
-  return rows().filter(p=>formatsSet.has(p.profile.format));
+  return rows().filter(p=>formatsSet.has(p.profile.format)||(!followsGoal&&p.id===selected));
 }
 function ranked(settings){
   const candidates=list(settings),goal=goalOf(settings);
@@ -94,12 +95,13 @@ async function openFile(input){
     const actualSvg=!!m.vector;
     let url=originalUrl,displayMime=input.type,posterOnly=false;
     if(actualSvg || !(await displayable(url,input.type,m.kind,signal))){
-      const poster=await previewSource(input,m,{signal});signal.throwIfAborted();
-      url=blobURL(poster,sourceUrls);displayMime=poster.type||'image/png';posterOnly=true;
+      const playable=await playbackPreview(input,m,{signal});
+      const display=playable??await previewSource(input,m,{signal});signal.throwIfAborted();
+      url=blobURL(display,sourceUrls);displayMime=display.type||'image/png';posterOnly=!playable&&m.animated;
     }
     signal.throwIfAborted();file=input;meta=m;formats=available;
     const preferred=m.vector?['svg','svgz']:m.kind==='video'?['native-h264','native-av1','h264','vp9']:m.animated?['webp-animation','apng','gif']:['webp-pro','mozjpeg','oxipng','avif'];
-    ui.setSource({...m,name:input.name,bytes:input.size,url,originalMime:input.type||m.mime||m.format,mime:displayMime,posterOnly,kind:m.kind});
+    ui.setSource({...m,name:input.name,bytes:input.size,url,originalMime:m.sourceFormat?.toUpperCase()||input.type||m.mime||m.format,mime:displayMime,posterOnly,kind:m.kind});
     ui.setInitialBudget?.(input.size);
     ui.setFormats(available,preferred.filter(id=>available.some(f=>f.id===id)));
     ui.setInventory([...new Map([...(await inventory()),...available].map(f=>[f.id,f])).values()]);
@@ -125,7 +127,7 @@ function jobOptions(settings,signal,all=formats.filter(f=>settings.formats.inclu
   const baseByFormat={...settings.baseByFormat,[p.format]:p};
   return {file,metadata:meta,formats:all,base:{scale:base.scale,fps:base.fps,fixedScale:base.fixedScale,fixedFps:base.fixedFps,fixedCodec:base.fixedCodec},baseByFormat,
     goal:goalOf(settings),signal,encode,engineVersion:version,cacheSettings:navigator.userAgent,
-    sampleFrames:settings.sampleCount,concurrency:Math.min(3,Math.max(1,(navigator.hardwareConcurrency||2)-1))};
+    sampleFrames:settings.sampleCount,concurrency:configureTrials(settings.concurrency,meta,file.size,all.length)};
 }
 async function runSearch(settings=ui.getSettings()){
   if(!file||!settings.formats.length)return;
@@ -147,6 +149,8 @@ async function runSearch(settings=ui.getSettings()){
       }});
       controller.signal.throwIfAborted();
       if(result.best&&followsGoal&&activeOutput?.point.id!==result.best.id){selected=result.best.id;ui.setPoints(ranked(settings),selected);await showResult(result.best,controller.signal);}
+      controller.signal.throwIfAborted();
+      if(!result.best&&followsGoal){activeOutput=null;ui.setDownload(null);}
       const status=result.best?undefined:result.closest?tr('No verified result meets this target.','Проверенные файлы пока не достигли цели.'):undefined;
       if(result.errors.length){
         const error=result.errors[0];ui.setError(tr(result.errors.length+' trial(s) failed. '+error.profile.format+' — '+error.message,'Не удалось завершить '+result.errors.length+' проб. '+error.profile.format+' — '+error.message));
@@ -173,8 +177,9 @@ async function showResult(point,signal){
     if(['svg','svgz'].includes(type.id)||!(await displayable(url,output.type,type.kind,signal))){
       signal.throwIfAborted();
       const m=await inspect(output,{signal});
-      const poster=await previewSource(output,m,{signal,maxEdge:Math.max(m.width,m.height)});
-      view={...view,url:blobURL(poster,tmp),mime:poster.type,kind:'still',posterOnly:true};
+      const playable=await playbackPreview(output,m,{signal});
+      const display=playable??await previewSource(output,m,{signal,maxEdge:Math.max(m.width,m.height)});
+      view={...view,url:blobURL(display,tmp),mime:display.type,kind:playable?m.kind:'still',posterOnly:!playable&&m.animated};
     }
     signal.throwIfAborted();
     if(selected!==point.id)return;
@@ -202,7 +207,7 @@ function pick(id){
   followsGoal=false;selected=id;ui.setProfile?.(p.profile);ui.setSelected(id);
   if(activeOutput?.point.id===id){return;}
   if(p.stage==='full')void verify(p.profile,id);
-  else {cancelSelection();activeOutput=null;release(outputUrls);ui.setDownload(null);ui.setPreview(null);}
+  else {cancelSelection();activeOutput=null;ui.setDownload(null);}
 }
 function settingsChanged(settings){
   const previous=lastSettings;lastSettings=settings;

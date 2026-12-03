@@ -6,7 +6,7 @@ Open a local file or try one of the three built-in examples. The loop in the wel
 
 - **File size** finds the highest measured similarity under the byte limit. Use the slider to explore a wide range or enter an exact number. KB and MB use decimal units. A new source suggests a rounded budget near 75% of its size until the visitor edits a target.
 - **Similarity** finds the smallest measured file that reaches the percentage. Move the slider or type a value. The plot and selection update as measurements become available.
-- **Expert controls** includes the selected encoder’s actual parameters. Scale and frame rate are locked by default. A frame rate of zero preserves the source timing. **Encode these settings** measures a particular profile directly. Enable **Keep refining until stopped** for continuing search batches.
+- **Expert controls** includes the selected encoder’s actual parameters. Scale and frame rate are locked by default. A frame rate of zero preserves the source timing. **Encode these settings** measures a particular profile directly. Enable **Keep refining until stopped** for continuing search batches. **Concurrent trials** uses Auto at zero. Auto chooses parallelism from the device and frame size. A manual value limits independent trials, and individual native or desktop codecs can impose a smaller worker limit.
 
 The faded action on first launch becomes available after opening a readable file and selecting an output format. Open **Codec library** to distinguish import support from export choices. The dialog links to the tested inventory and implementation research.
 
@@ -16,7 +16,7 @@ The chart plots file size horizontally and visual similarity vertically. A curve
 
 A motion sample can predict a different size from the eventual file, especially when motion, keyframes or audio dominate the bitrate. A still trial encodes an image directly. Selecting a row restores the associated profile. **Encode full file** creates a complete output. **Download file** saves the bytes attached to the selected, verified point. The selected result shows its exact byte count and distance from the active target.
 
-**Fit** scales the comparison to the available space. **100%** assigns one source pixel to one CSS pixel. Higher zoom and scrolling inspect finer detail. **Swipe** reveals the encoded image on the right, and **Side by side** links the two scroll positions. The checkerboard shows transparency. Video controls synchronize playback and let the listener choose original audio, encoded audio or silence. The frame strip selects a source timestamp. Poster and sampled-frame labels distinguish those views from continuous playback.
+**Fit** scales the comparison to the available space. **100%** assigns one source pixel to one CSS pixel. Higher zoom and scrolling inspect finer detail. **Swipe** reveals the encoded image on the right, and **Side by side** links the two scroll positions. The checkerboard shows transparency. During a profile change, **Previous result** keeps the existing output playing until its replacement is ready. Download becomes available after the new output is verified. Video controls synchronize playback and let the listener choose original audio, encoded audio or silence. The frame strip selects a source timestamp. Poster and sampled-frame labels distinguish those views from continuous playback.
 
 Expand **How similarity is measured** to see how visual scores are calculated. The selected measurement can show its pixel dimensions, frame count and decode time. A full encode establishes the byte length of the entire output. Its visual score still uses the configured spatial and temporal measurement.
 
@@ -42,6 +42,7 @@ Run the following checks after starting the local server. The flow test requires
 python tests/ui_smoke.py
 python tests/workbench_flow.py --url http://127.0.0.1:4177
 python tests/vector_browser.py
+python tests/artwork_browser.py
 ```
 
 ## Vector previews

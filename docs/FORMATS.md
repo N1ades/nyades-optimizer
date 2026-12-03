@@ -10,6 +10,7 @@ Open **Format library** in the application to inspect available import families 
 | Motion images | GIF, APNG, animated WebP, animated AVIF, animated JPEG XL, MNG and Aseprite animation. Comparison includes decoded timestamps. Motion-image outputs omit audio. |
 | Video | AVC/H.264, HEVC/H.265, VP8, VP9, MPEG-1/2, MPEG-4 Part 2, FFV1, ProRes, MJPEG, DV, WMV, H.263, Theora and additional desktop formats. Native WebCodecs routes, including AV1, appear when the device supports the requested configuration. The output picker pairs each codec with its actual container. |
 | Camera raw | Locally develop camera sensor files, including DNG, CR2/CR3, NEF/NRW, ARW, RAF, RW2, ORF and PEF. The [camera report](RAW.md) identifies the real files and checks applied. Export uses a rendered image format. |
+| Artwork and additional readers | Import EMF/WMF and compressed EMZ/WMZ. First-page import supports PDF and PDF-compatible Illustrator files. JPEG XR (JXR/WDP/HDP) and BPG decode locally, including timed BPG animations. |
 
 ## Interpreting a result
 

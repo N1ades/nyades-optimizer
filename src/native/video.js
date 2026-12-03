@@ -1,6 +1,7 @@
 import { createWorkerRunner } from '../worker-runner.js';
+import {workerLimit} from '../parallelism.js';
 
-const run = createWorkerRunner(new URL('./worker.js', import.meta.url), 2);
+const run = createWorkerRunner(new URL('./worker.js', import.meta.url), ()=>Math.min(4,workerLimit()));
 
 export async function availableNativeFormats(metadata, file) {
   if (!globalThis.VideoEncoder || !globalThis.VideoDecoder || !metadata ||

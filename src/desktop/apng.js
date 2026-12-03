@@ -8,13 +8,14 @@ function chunk(type,...payload) {
 }
 export async function makeApng(frames,width,height,plays,signal){
   const parts=[Uint8Array.of(137,80,78,71,13,10,26,10),chunk('IHDR',u32(width),u32(height),Uint8Array.of(8,6,0,0,0)),chunk('acTL',u32(frames.length),u32(plays??0))];
-  const canvas=new OffscreenCanvas(width,height),ctx=canvas.getContext('2d',{willReadFrequently:true});
+  const {openRaster}=await import('../raster-worker.js');
   let seq=0;
   for(const [i,frame] of frames.entries()){
     signal?.throwIfAborted();
-    const bitmap=await createImageBitmap(frame.file);
-    try{ctx.clearRect(0,0,width,height);ctx.drawImage(bitmap,0,0,width,height);}finally{bitmap.close();}
-    const rgba=ctx.getImageData(0,0,width,height).data,stride=width*4;
+    const bitmap=await openRaster(frame.file);
+    let rgba;
+    try {rgba=bitmap.readAt(width,height);} finally {bitmap.close();}
+    const stride=width*4;
     const rows=new Uint8Array((stride+1)*height);
     for(let y=0;y<height;y++)rows.set(rgba.subarray(y*stride,(y+1)*stride),y*(stride+1)+1);
     const denominator=Math.max(1,Math.min(1000,Math.floor(65535/frame.duration)));

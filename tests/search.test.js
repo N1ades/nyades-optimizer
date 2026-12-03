@@ -204,6 +204,24 @@ test('frontier removes dominated and duplicate measurements; tie handling respec
   assert.equal(rankCandidates(points,{type:'size',value:100})[0].id,'a');
 });
 
+test('independent full encodes overlap within the worker limit after samples complete', async () => {
+  const active = { sample: 0, full: 0 }, peak = { ...active };
+  const result = await startSearch(options({
+    formats: [codec, { ...codec, id: 'two' }], metadata: { frames: 30, animated: true },
+    sampleFrames: 3, finalists: 4, concurrency: 2,
+    encode: async (_file, profile, args) => {
+      const stage = args.sampleFrames ? 'sample' : 'full';
+      peak[stage] = Math.max(peak[stage], ++active[stage]);
+      await new Promise(resolve => setTimeout(resolve, 4));
+      active[stage]--;
+      const bytes = 100 + 10 * profile.quality;
+      return { blob: new Blob([new Uint8Array(bytes)]), estimatedBytes: bytes, score: profile.quality };
+    }
+  }));
+  assert.deepEqual(peak, { sample: 2, full: 2 });
+  assert.ok(result.best && result.best.bytes <= 505);
+});
+
 test('failed candidates surface errors and unsupported formats cannot consume the complete budget', async () => {
   const result=await startSearch(options({formats:[codec,{...codec,id:'bad'}],encode:async (_f,p)=>{
     if(p.format === 'bad') throw new Error('Unsupported codec');

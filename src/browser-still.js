@@ -1,4 +1,5 @@
 import {fileExtension} from './desktop/formats.js';
+import {createSurface,pngBlob} from './dom-canvas.js';
 
 export async function inspectBrowserStill(file,signal) {
   const ext=fileExtension(file);
@@ -37,8 +38,8 @@ export async function inspectBrowserStill(file,signal) {
 export async function stillPreview(file,maxEdge){
   const bitmap=await createImageBitmap(file);
   try{
-    const factor=Math.min(1,maxEdge/Math.max(bitmap.width,bitmap.height)),canvas=new OffscreenCanvas(Math.max(1,Math.round(bitmap.width*factor)),Math.max(1,Math.round(bitmap.height*factor)));
+    const factor=Math.min(1,maxEdge/Math.max(bitmap.width,bitmap.height)),canvas=createSurface(Math.max(1,Math.round(bitmap.width*factor)),Math.max(1,Math.round(bitmap.height*factor)));
     const ctx=canvas.getContext('2d');ctx.imageSmoothingQuality='high';ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
-    return canvas.convertToBlob();
+    return pngBlob(canvas);
   }finally{bitmap.close();}
 }

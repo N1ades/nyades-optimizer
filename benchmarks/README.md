@@ -20,18 +20,18 @@ All three routes used encoder quality 65 and retained source timing. The 16-fram
 
 | Route | Full bytes | Cold inspect + first full encode | Warm full encode | Full RGB SSIM (%) |
 |---|---:|---:|---:|---:|
-| Animated WebP, FFmpeg WASM | 67,166 | 145 + 414 ms | 211 ms | 85.33 |
-| H.264, FFmpeg WASM | 51,153 | 126 + 424 ms | 302 ms | 95.24 |
-| H.264, WebCodecs | 63,028 | 123 + 1,125 ms | 449 ms | 94.18 |
+| Animated WebP, FFmpeg WASM | 67,166 | 132 + 351 ms | 192 ms | 85.33 |
+| H.264, FFmpeg WASM | 51,153 | 127 + 395 ms | 282 ms | 95.24 |
+| H.264, WebCodecs | 63,028 | 121 + 896 ms | 335 ms | 94.18 |
 
 | Route | Frames encoded | Estimated full bytes | Error against full | Warm trial | Full time / trial time |
 |---|---:|---:|---:|---:|---:|
-| Animated WebP, FFmpeg WASM | 3 | 72,779 | +8.4% | 49 ms | 4.31× |
-| Animated WebP, FFmpeg WASM | 9 | 69,586 | +3.6% | 131 ms | 1.61× |
-| H.264, FFmpeg WASM | 3 | 179,184 | +250.3% | 36 ms | 8.43× |
-| H.264, FFmpeg WASM | 9 | 122,432 | +139.3% | 81 ms | 3.75× |
-| H.264, WebCodecs | 3 | 29,695 | −52.9% | 223 ms | 2.02× |
-| H.264, WebCodecs | 9 | 65,058 | +3.2% | 274 ms | 1.64× |
+| Animated WebP, FFmpeg WASM | 3 | 72,043 | +7.3% | 49 ms | 3.96× |
+| Animated WebP, FFmpeg WASM | 9 | 69,586 | +3.6% | 115 ms | 1.67× |
+| H.264, FFmpeg WASM | 3 | 66,707 | +30.4% | 32 ms | 8.87× |
+| H.264, FFmpeg WASM | 9 | 44,249 | −13.5% | 78 ms | 3.63× |
+| H.264, WebCodecs | 3 | 29,695 | −52.9% | 167 ms | 2.01× |
+| H.264, WebCodecs | 9 | 65,058 | +3.2% | 208 ms | 1.61× |
 
 The native estimator measures compressed packet lengths, separates keyframes from adjacent predicted frames, and accounts for output audio and the container header. The three-frame probe contains just one neighboring frame pair. Motion in that pair was cheaper to encode than motion across the full clip. Candidate ranking uses the measured full output length to enforce the byte ceiling.
 
@@ -43,14 +43,14 @@ The source was the bundled 1160 × 520 WebP still. Both searches had twelve JPEG
 
 | Search | Output bytes | Independently rescored RGB SSIM (%) | Search time |
 |---|---:|---:|---:|
-| Application, first run | 40,481 | 97.814 | 650 ms |
-| Application, repeat with measured profiles cached | 40,481 | 97.814 | 1.5 ms |
-| Chrome Canvas JPEG | 44,159 | 97.755 | 173 ms |
+| Application, first run | 40,481 | 97.814 | 499 ms |
+| Application, repeat with measured profiles cached | 40,481 | 97.814 | 1.2 ms |
+| Chrome Canvas JPEG | 44,159 | 97.755 | 147 ms |
 
-Source inspection took an additional 7.6 ms for the application. The comparison column uses the same browser image decoder, 512-pixel scaling and scoring function for both winners. The application’s own decode path scored its file at 98.482%. The nearby independent scores describe one image. They do not establish an overall encoder ranking.
+Source inspection took an additional 5.9 ms for the application. The comparison column uses the same browser image decoder, 512-pixel scaling and scoring function for both winners. The application’s own decode path scored its file at 98.482%. The independent scores describe these two files from one image.
 
 ## Network observation
 
 Two randomly generated local PNGs had the same private filename, dimensions and length (9,424 bytes) with different pixels and embedded metadata. Both went through file selection, search and download. The two distinct outputs reopened at 64 × 48.
 
-Chrome reported 70 HTTP requests across that session, and the static server received 37. Every server request read a local application or codec path. There were zero off-origin requests, zero write or body-bearing requests and zero WebSocket connections in the observed workflow. The raw report includes the server path list.
+Chrome reported 91 HTTP requests across that session, and the static server received 50. Every server request read a local application or codec path. There were zero off-origin requests, zero write or body-bearing requests and zero WebSocket connections in the observed workflow. The raw report includes the server path list.

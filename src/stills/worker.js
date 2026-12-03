@@ -1,5 +1,6 @@
 import {advancedStills} from './formats.js';
 import {scorePixels} from '../codecs/metric.js';
+import {openRaster} from '../raster-worker.js';
 const loaded=new Map();
 async function load(id){
   if(!loaded.has(id))loaded.set(id,(async()=>{
@@ -21,21 +22,12 @@ async function load(id){
   })().catch(e=>{loaded.delete(id);throw e;}));
   return loaded.get(id);
 }
-function surface(width,height){
-  const c=new OffscreenCanvas(width,height);
-  const ctx=c.getContext('2d',{willReadFrequently:true});ctx.imageSmoothingQuality='high';return ctx;
-}
-function sample(bitmap,ctx){
-  const {width,height}=ctx.canvas;ctx.clearRect(0,0,width,height);ctx.drawImage(bitmap,0,0,width,height);
-  return ctx.getImageData(0,0,width,height).data;
-}
 async function run({file,profile}){
   const fmt=advancedStills.find(f=>f.id===profile.format);const backend=await load(fmt.id);
-  const src=await createImageBitmap(file);let decoded;
+  const src=await openRaster(file);let decoded;
   try{
     const factor=(profile.scale??100)/100,width=Math.max(1,Math.round(src.width*factor)),height=Math.max(1,Math.round(src.height*factor));
-    const ctx=surface(width,height);ctx.drawImage(src,0,0,width,height);
-    const data=ctx.getImageData(0,0,width,height).data;
+    const data=src.readAt(width,height);
     const values=Object.fromEntries(fmt.controls.map(c=>[c.key,profile[c.key]??c.value]));
     const flag=k=>values[k]==='on';
     let output;
@@ -55,12 +47,12 @@ async function run({file,profile}){
     }
     if(!output?.byteLength)throw Error('No image was encoded.');
     const blob=new Blob([output],{type:fmt.mime});self.postMessage({progress:.8});
-    const start=performance.now();decoded=await createImageBitmap(blob);
+    const start=performance.now();decoded=await openRaster(blob);
     const decodeMs=performance.now()-start;
     const ratio=Math.min(1,512/Math.max(src.width,src.height));
-    const metric=surface(Math.max(1,Math.round(src.width*ratio)),Math.max(1,Math.round(src.height*ratio)));
-    const score=scorePixels(sample(src,metric),sample(decoded,metric),metric.canvas.width,metric.canvas.height);
-    return {blob,score,estimatedBytes:blob.size,metric:'RGB SSIM on black and white mattes',metricWidth:metric.canvas.width,metricHeight:metric.canvas.height,
+    const metricWidth=Math.max(1,Math.round(src.width*ratio)),metricHeight=Math.max(1,Math.round(src.height*ratio));
+    const score=scorePixels(src.readAt(metricWidth,metricHeight),decoded.readAt(metricWidth,metricHeight),metricWidth,metricHeight);
+    return {blob,score,estimatedBytes:blob.size,metric:'RGB SSIM on black and white mattes',metricWidth,metricHeight,
       width,height,sampled:false,sampleCount:1,encodedFrames:1,duration:0,decodeMs};
   }finally{src.close();decoded?.close();}
 }

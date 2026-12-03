@@ -72,6 +72,7 @@ function videoOptions(id, controls, meta, width, height, fps) {
   if(meta.hasAudio) {
     args.push('-c:a',audio);
     if(controls.audioBitrate) args.push('-b:a',controls.audioBitrate+'k');
+    if(controls.audioQuality!==undefined) args.push('-q:a',controls.audioQuality);
     if(audio==='wmav2' || audio==='libmp3lame') args.push('-ac','2','-ar','44100');
     if(id==='dv') args.push('-ac','2','-ar','48000');
   }

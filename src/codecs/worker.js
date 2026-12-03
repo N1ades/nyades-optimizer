@@ -6,6 +6,7 @@ import {decodeStill, encodeStill, pixelsToCanvas} from './still-wasm.js';
 import {audioCodec, sizing, transcode} from './encoding.js';
 
 async function png(data,w,h) {
+  if(typeof OffscreenCanvas==='undefined')return (await import('../raster-worker.js')).pngFromPixels(data,w,h);
   return pixelsToCanvas(data,w,h).convertToBlob({type:'image/png'});
 }
 
@@ -33,22 +34,27 @@ async function verify(input, encoded, format, times, width, height) {
     const {desktopJob}=await import('../desktop/adapter.js');
     const file=new File([bytes],'picture.heic',{type:'image/heic'});
     const preview=await desktopJob({op:'preview',file});
-    const bitmap=await createImageBitmap(preview);
+    const bitmap=await (await import('../raster-worker.js')).openRaster(preview);
     try {
-      const canvas=new OffscreenCanvas(bitmap.width,bitmap.height);
-      canvas.getContext('2d',{willReadFrequently:true}).drawImage(bitmap,0,0);
-      return {frames:[resizeCanvas(canvas,width,height)],metadata:{width:bitmap.width,height:bitmap.height,frames:1,duration:0,hasAudio:false}};
+      return {frames:[bitmap.readAt(width,height)],metadata:{width:bitmap.width,height:bitmap.height,frames:1,duration:0,hasAudio:false}};
     } finally { bitmap.close(); }
   }
   if(format.id==='avif' || format.id==='jxl') {
     const raw=await decodeStill(format.id,bytes);
-    return {frames:[resizeCanvas(pixelsToCanvas(raw.data,raw.width,raw.height),width,height)],metadata:{width:raw.width,height:raw.height,frames:1,duration:0,hasAudio:false}};
+    const resized=typeof OffscreenCanvas==='undefined' ?
+      await (await import('../raster-worker.js')).resizePixels(raw.data,raw.width,raw.height,width,height) :
+      resizeCanvas(pixelsToCanvas(raw.data,raw.width,raw.height),width,height);
+    return {frames:[resized],metadata:{width:raw.width,height:raw.height,frames:1,duration:0,hasAudio:false}};
   }
   const animation=format.kind==='animation' || format.mime==='image/webp' ? animationInfo(bytes) : null;
   if (animation?.parts?.length) {
     let duration=0;
     const starts=animation.durations.map(d=>{const t=duration; duration+=d; return t;});
     const indices=times.map(t=>frameAt(starts,t));
+    if(typeof OffscreenCanvas==='undefined') {
+      const frames=await (await import('../raster-worker.js')).webpFramePixels(bytes,indices,width,height);
+      return {frames,metadata:{frames:starts.length,duration,width:animation.width,height:animation.height,plays:animation.plays,hasAudio:false}};
+    }
     const needed=new Set(indices), images=new Map();
     let i=0;
     for await(const canvas of webpFrames(bytes,animation)) {
@@ -65,11 +71,12 @@ async function verify(input, encoded, format, times, width, height) {
 function estimateAudio(input,format,values) {
   if(!input.metadata.hasAudio || format.kind!=='video') return 0;
   const codec=audioCodec(format.id);
-  const key=codec+'/'+(values.audioBitrate || 0);
+  const key=codec+'/'+(values.audioBitrate || 0)+'/'+(values.audioQuality ?? '');
   if(!input.audioEstimates.has(key)) {
     const length=Math.min(input.metadata.duration,2);
     const args=['-ss',Math.max(0,(input.metadata.duration-length)/2),'-i',input.path,'-t',length,'-vn','-map','0:a:0','-c:a',codec];
     if(values.audioBitrate) args.push('-b:a',values.audioBitrate+'k');
+    if(values.audioQuality!==undefined) args.push('-q:a',values.audioQuality);
     if(codec==='wmav2' || codec==='libmp3lame') args.push('-ac','2','-ar','44100');
     if(format.id==='dv') args.push('-ac','2','-ar','48000');
     try {

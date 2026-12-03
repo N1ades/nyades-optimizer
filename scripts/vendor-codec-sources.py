@@ -1,10 +1,8 @@
 """Mirror the GPL core's build scripts and source trees beside the downloadable binary."""
 import concurrent.futures
 import hashlib
-import io
 import json
 import subprocess
-import tarfile
 import urllib.request
 from pathlib import Path
 
@@ -17,7 +15,7 @@ BUILDS=[
     ("ffmpegwasm/theora","v1.1.1"),("ffmpegwasm/opus","v1.3.1"),("ffmpegwasm/vorbis","v1.3.3"),
     ("ffmpegwasm/zlib","v1.2.11"),("ffmpegwasm/libwebp","v1.3.2"),("ffmpegwasm/freetype2","VER-2-10-4"),
     ("fribidi/fribidi","v1.0.9"),("harfbuzz/harfbuzz","5.2.0"),("libass/libass","0.15.0"),
-    ("sekrit-twc/zimg","release-3.0.5"),
+    ("sekrit-twc/zimg","release-3.0.5"),("emscripten-core/emscripten","3.1.40"),
 ]
 LOCK=OUT/"manifest.json"
 locked={i["project"]:i for i in json.loads(LOCK.read_text())} if LOCK.exists() else {}

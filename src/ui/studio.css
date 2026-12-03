@@ -31,7 +31,7 @@ input::-webkit-inner-spin-button,input::-webkit-outer-spin-button{-webkit-appear
 .masthead{border-bottom:1px solid var(--edge-soft);background:#171c19}
 .mast-inner{height:64px;max-width:1552px;margin:0 auto;padding:0 4%;display:flex;align-items:center;gap:15px}
 .brand{display:flex;align-items:center;gap:10px;font-weight:720;font-size:21px;letter-spacing:-.038em}
-.brand img{border-radius:8px}
+.masthead .brand img{width:clamp(112px,12vw,142px);height:auto;display:block}
 .mast-separator{height:18px;width:1px;background:var(--edge)}
 .mast-app{font-size:13px;font-weight:550;color:var(--muted)}
 .mast-actions{margin-left:auto;display:flex;align-items:center;gap:17px}
@@ -259,3 +259,4 @@ td button{font-size:12px;font-weight:620;min-height:24px;padding:1px 5px 1px 0;t
 
 .continuous{padding:9px 0 2px;margin-top:8px;border-top:1px solid var(--edge-soft)}
 .stage:is([data-zoom="2"],[data-zoom="4"]) :is(.comparison-plane img,.comparison-plane video){image-rendering:pixelated}
+.import-note{margin:-1px 15px 11px 57px;color:var(--muted);font-size:12px;line-height:1.45;overflow-wrap:anywhere}

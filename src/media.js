@@ -7,9 +7,14 @@ import {inspectBrowserStill,stillPreview} from './browser-still.js';
 
 import {advancedStills} from './stills/formats.js';
 import {createWorkerRunner} from './worker-runner.js';
+import {workerLimit} from './parallelism.js';
 
-const advancedRun=createWorkerRunner(new URL('./stills/worker.js',import.meta.url),Math.max(1,Math.min(4,(navigator.hardwareConcurrency||2)-1)));
+const advancedRun=createWorkerRunner(new URL('./stills/worker.js',import.meta.url),workerLimit);
 const previews=new WeakMap(),normalized=new WeakMap();
+const importedFiles=new WeakMap();
+const artworkExtensions=new Set(['emf','wmf','emz','wmz','ai','pdf']);
+const legacyExtensions=new Set(['jxr','wdp','hdp','bpg']);
+const legacyImport=createWorkerRunner(new URL('./legacy-images.js',import.meta.url),1);
 const coreInputs=new Set(['jpg','jpeg','png','apng','webp','gif','bmp','tif','tiff','avif','jxl']);
 const desktopIds=new Map(desktopFormats.map(f=>[f.id,f]));
 const vector=()=>import('./vector.js');
@@ -21,6 +26,12 @@ const pngFile=blob=>new File([blob],'frame.png',{type:'image/png'});
 export async function inspect(file,opts={}){
   opts.signal?.throwIfAborted();
   const ext=fileExtension(file);
+  if(legacyExtensions.has(ext)||artworkExtensions.has(ext)||['application/pdf','application/illustrator'].includes(file.type)){
+    const converted=importedFiles.get(file)??(legacyExtensions.has(ext)?await legacyImport({file,ext},opts):await (await import('./artwork.js')).importArtwork(file,opts));
+    opts.signal?.throwIfAborted();importedFiles.set(file,converted);
+    const info=await inspect(converted.file,opts);
+    return {...info,importNote:converted.note,pages:converted.pages,sourceFormat:ext};
+  }
   if(vectorFile(file))return {...await (await vector()).inspectVector(file,opts),backend:'vector',vector:true};
   const still=await inspectBrowserStill(file,opts.signal);if(still)return still;
   // Recover animated modern image sequences even when a still-only AVIF/JXL decoder is installed.
@@ -45,6 +56,7 @@ export async function inspect(file,opts={}){
 
 export async function previewSource(file,metadata,{time=0,signal,maxEdge}={}){
   signal?.throwIfAborted();
+  file=importedFiles.get(file)?.file??file;
   const size=maxEdge??Math.max(metadata.width,metadata.height);
   const key=size+'/'+time;
   let cache=previews.get(file);if(!cache){cache=new Map();previews.set(file,cache);}
@@ -104,6 +116,7 @@ async function normalizedFile(file,meta,opts){
 }
 export async function encode(file,profile,opts={}){
   const meta=opts.metadata??await inspect(file,opts);
+  file=importedFiles.get(file)?.file??file;
   opts.signal?.throwIfAborted();
   if(profile.format==='svg'||profile.format==='svgz')return (await vector()).encodeVector(file,profile,{...opts,metadata:meta});
   if(profile.format.startsWith('native-'))return (await native()).encodeNative(file,profile,{...opts,metadata:meta,previewSource});
@@ -127,4 +140,12 @@ export async function encode(file,profile,opts={}){
   }
   const source=await normalizedFile(file,meta,opts);
   return core.encode(source,profile,{...opts,metadata:meta});
+}
+
+export async function playbackPreview(file,meta,opts){
+  if(meta.animated&&importedFiles.get(file)?.file.type==='image/apng')return importedFiles.get(file).file;
+  file=importedFiles.get(file)?.file??file;
+  if(meta.vector)return (await vector()).vectorImage(file,opts);
+  if(meta.backend==='magick'&&meta.animated)return normalizedFile(file,meta,opts);
+  return null;
 }

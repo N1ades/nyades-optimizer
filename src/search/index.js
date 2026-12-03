@@ -71,14 +71,19 @@ async function measure(context, profile, stage, needBlob, progress) {
   const media = { blob: output.blob, preview: output.preview, reference: output.reference };
   if (stage === 'full') Object.assign(record, media);
   await cache?.set(record);
+  let verified;
   if (stage === 'sample' && output.sampled === false) {
     // The encoder verified the complete output (e.g. a still). A full trial of
     // this same profile is identical, including its scoring frame policy.
-    await cache?.set({ ...record, ...stageKey(context, profile, 'full'), ...media,
-      bytes: output.blob.size, stage: 'full' });
+    const entire = { ...record, ...stageKey(context, profile, 'full'), ...media,
+      bytes: output.blob.size, stage: 'full' };
+    await cache?.set(entire);
+    verified = publicCandidate(entire, false);
   }
   abortIfNeeded(signal);
-  return publicCandidate(record, false);
+  const point=publicCandidate(record, false);
+  if(verified)point.verified=verified;
+  return point;
 }
 
 export async function measureProfile(options) {
@@ -90,7 +95,8 @@ export async function measureProfile(options) {
   } });
   const space = context.spaces.find(space => space.format.id === options.profile?.format);
   if (!space) throw new RangeError('Profile format is unavailable.');
-  return measure(context, space.normalize(options.profile), stage, stage === 'full', options.onProgress);
+  const {verified,...point}=await measure(context, space.normalize(options.profile), stage, stage === 'full', options.onProgress);
+  return verified??point;
 }
 
 // Use the nearest fully measured profile of the same format as a local correction
@@ -211,8 +217,10 @@ export async function startSearch(options) {
       });
       if (countSlot) completed++;
       if (stage === 'full' && !point.cached) fullJobs++;
-      record(point);
-      return point;
+      const {verified,...measurement}=point;
+      record(measurement);
+      if(verified)record(verified);
+      return measurement;
     } catch (error) {
       abortIfNeeded(signal);
       if (error?.name === 'AbortError') throw error;
@@ -233,19 +241,30 @@ export async function startSearch(options) {
     await Promise.all(profiles.map(profile => run(profile, 'sample')));
   }
 
-  // Calibrate sequentially: the actual result of each finalist guides selection
-  // of the next. Parallelism is used for independent exploratory measurements.
+  // Different encoders have independent sample bias. Check their first anchors
+  // together, then use measured results to schedule neighboring profiles.
   const calibration = new Map();
   while (fullTried.size < finalists) {
     abortIfNeeded(signal);
     const predictions = finalistPredictions(spaces, samples, calibration, goal).filter(point => !fullTried.has(point.id));
-    const next = rankCandidates(predictions, goal)[0];
-    if (!next) break;
-    fullTried.add(next.id);
-    if (!full.has(next.id)) {
-      await run(next.profile, 'full');
-    } else completed++;
-    if (full.has(next.id)) calibration.set(next.id, full.get(next.id));
+    const ranked = rankCandidates(predictions, goal);
+    if (!ranked.length) break;
+    const slots = Math.min(concurrency, finalists - fullTried.size);
+    const batch = [], pendingAnchors = new Set();
+    const calibrated = new Set([...calibration.values()].map(point => point.profile.format));
+    for (const point of ranked) {
+      const format = point.profile.format;
+      if (!calibrated.has(format) && pendingAnchors.has(format)) continue;
+      batch.push(point);
+      pendingAnchors.add(format);
+      if (batch.length === slots) break;
+    }
+    for (const next of batch) fullTried.add(next.id);
+    await Promise.all(batch.map(async next => {
+      if (!full.has(next.id)) await run(next.profile, 'full');
+      else completed++;
+      if (full.has(next.id)) calibration.set(next.id, full.get(next.id));
+    }));
   }
 
   // A restored summary is enough for comparison. Regenerate just the selected

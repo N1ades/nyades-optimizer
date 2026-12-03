@@ -135,7 +135,7 @@ async function normalizeFrames(frames, delays, target) {
   try {
     for await(const canvas of frames) {
       const name='normalized-'+names.length+'.png';
-      const png=await canvas.convertToBlob({type:'image/png'});
+      const png=canvas instanceof Blob ? canvas : await canvas.convertToBlob({type:'image/png'});
       fs.writeFile(name,new Uint8Array(await png.arrayBuffer()));
       names.push(name);
     }
@@ -162,7 +162,8 @@ export async function source(file,id) {
     animation=animationInfo(bytes);
     if (animation?.parts?.length) {
       path='normalized-source.png';
-      await normalizeFrames(webpFrames(bytes,animation),animation.durations,path);
+      const frames=typeof OffscreenCanvas==='undefined' ? await (await import('../raster-worker.js')).webpFramePngs(bytes) : webpFrames(bytes,animation);
+      await normalizeFrames(frames,animation.durations,path);
     }
   } else if (animatedAvif) {
     if (typeof ImageDecoder==='undefined' || !(await ImageDecoder.isTypeSupported('image/avif'))) throw new Error('Animated AVIF decoding requires browser ImageDecoder support.');
@@ -189,9 +190,11 @@ export async function source(file,id) {
   } else if (avif || jxl) {
     originalId=jxl?'jxl':'avif';
     const raw=await decodeStill(originalId,new Uint8Array(await file.arrayBuffer()));
-    const canvas=pixelsToCanvas(raw.data,raw.width,raw.height);
+    const png=typeof OffscreenCanvas==='undefined' ?
+      await (await import('../raster-worker.js')).pngFromPixels(raw.data,raw.width,raw.height) :
+      await pixelsToCanvas(raw.data,raw.width,raw.height).convertToBlob();
     path='normalized-source.png';
-    fs.writeFile(path,new Uint8Array(await (await canvas.convertToBlob()).arrayBuffer()));
+    fs.writeFile(path,new Uint8Array(await png.arrayBuffer()));
   }
   const input=describe(path,animation);
   if (originalId || animation?.type) {

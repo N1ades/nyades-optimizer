@@ -9,10 +9,16 @@ export function inputInventory(formats){
   for(const f of [...formats,...desktopFormats]){
     if(f.kind!=='video'){
       const id=f.ext==='jpg'?'jpeg':f.ext;
-      add(id,f.coder||f.label.replace(/ ·.*/,''),f.ext,f.kind);
+      const mediaName=({jpg:'JPEG',png:f.kind==='still'?'PNG':'APNG',webp:f.kind==='still'?'WebP':'Animated WebP'})[f.ext];
+      add(id,mediaName||f.label.replace(/ ·.*/,''),f.ext,f.kind);
     }
   }
   const decoders=new Map();
+  add('jxr','JPEG XR','jxr / .wdp / .hdp','still');
+  add('bpg','BPG','bpg','still');
+  add('bpg','Animated BPG','bpg','animation');
+  add('metafile','Windows metafile','emf / .emz / .wmf / .wmz','still');
+  add('pdf-art','PDF / Illustrator','pdf / .ai','still',{en:'First page of a PDF-compatible document',ru:'Первая страница PDF-совместимого документа'});
   for(const [ext,codec] of desktopReaders){if(!decoders.has(codec))decoders.set(codec,[]);decoders.get(codec).push(ext);}
   for(const [name,extensions] of decoders){
     if(extensions.some(ext=>entries.has('still/'+ext)||entries.has('animation/'+ext)))continue;

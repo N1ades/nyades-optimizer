@@ -30,6 +30,7 @@ int begin_encoder(int w, int h, int qp, int preset, int intra, int rate) {
   cfg->framerate_num = rate;
   cfg->framerate_denom = 1000;
   cfg->qp = qp;
+  cfg->lossless = (qp == 0);
   cfg->intra_period = intra;
   cfg->threads = 0;
   cfg->owf = 0;

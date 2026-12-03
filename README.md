@@ -34,6 +34,7 @@ Open the loopback address printed by the server. No build or package installatio
 - [Research and technical references](docs/RESEARCH.md)
 - [Camera RAW verification](docs/RAW.md)
 - [Export round trips](docs/format-verification.json)
+- [Browser codec engine and controls](docs/CODECS.md)
 - [Third-party components and sources](docs/THIRD_PARTY.md)
 
 Run `npm test` for the search suite. With Python Playwright, Pillow, Chrome and ffprobe installed, run `python tests/workbench_flow.py` and `python tests/format_matrix.py` against the local server. Their `--url` option also accepts a deployed project URL.

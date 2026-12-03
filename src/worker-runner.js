@@ -1,11 +1,17 @@
 export function createWorkerRunner(url, limit = 2) {
   const available = [], waiting = [];
+  const idleTimers=new WeakMap();
   let live = 0;
   function dispatch() {
-    while (waiting.length && (available.length || live < limit)) {
+    const capacity=typeof limit==='function'?limit():limit;
+    while(available.length&&live>capacity){
+      const worker=available.pop();clearTimeout(idleTimers.get(worker));worker.terminate();live--;
+    }
+    while (waiting.length && live-available.length < capacity) {
       const job = waiting.shift();
       if (job.signal?.aborted) { job.abort(); continue; }
       let worker = available.pop();
+      if(worker)clearTimeout(idleTimers.get(worker));
       if (!worker) {
         try { worker = new Worker(url, {type:'module'}); live++; }
         catch (error) { job.finish(error); continue; }
@@ -23,7 +29,13 @@ export function createWorkerRunner(url, limit = 2) {
         signal?.removeEventListener('abort',job.abort);
         if (active) {
           active.onmessage = active.onerror = active.onmessageerror = null;
-          if (destroy) { active.terminate(); live--; } else available.push(active);
+          if (destroy) { active.terminate(); live--; } else {
+            available.push(active);
+            idleTimers.set(active,setTimeout(()=>{
+              const idx=available.indexOf(active);
+              if(idx>=0&&available.length>1){available.splice(idx,1);active.terminate();live--;}
+            },30000));
+          }
         }
         if (error) reject(error); else resolve(value);
         queueMicrotask(dispatch);

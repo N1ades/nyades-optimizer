@@ -4,3 +4,8 @@
 *.webp binary
 *.mp4 binary
 *.gif binary
+*.gz binary
+*.bcmap binary
+*.icc binary
+*.pfb binary
+*.ttf binary

@@ -120,4 +120,17 @@ def main():
                   return {low:low.blob.size,high:high.blob.size,width:high.width,height:high.height,
                     alpha:[alpha(1,1),alpha(12,30),alpha(12,10)],file:btoa(String.fromCharCode(...bytes))};
                 }""")
-                (directory/"odd.heic").write_bytes(base64.b64decode(outputs
+                (directory/"odd.heic").write_bytes(base64.b64decode(outputs.pop("file")))
+                print("HEIC odd/alpha",outputs,flush=True)
+                assert (outputs["width"],outputs["height"])==(95,63)
+                assert outputs["low"]!=outputs["high"] and outputs["alpha"]==[0,90,255]
+                if shutil.which("heif-convert"):
+                    subprocess.run(["heif-convert",str(directory/"odd.heic"),str(directory/"independent.png")],check=True)
+                    with Image.open(directory/"independent.png") as decoded:
+                        assert decoded.size==(95,63) and decoded.getpixel((1,1))[3]==0
+        finally:
+            browser.close()
+            server.shutdown()
+    if failures: raise AssertionError(failures)
+if __name__=="__main__":
+    main()
