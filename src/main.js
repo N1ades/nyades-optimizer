@@ -117,7 +117,7 @@ async function openFile(input){
     ui.setInventory([...new Map([...all,...available].map(f=>[f.id,f])).values()]);
     if(m.vectorTiming==='unmeasurable')ui.setError(tr('This SVG uses event-driven timing. The optimizer cannot verify the same playback timeline.','В этом SVG время зависит от событий. Проверить совпадение воспроизведения невозможно.'));
     lastSettings=ui.getSettings();
-    if(m.vectorTiming!=='unmeasurable'&&lastSettings.formats.length)void runSearch(lastSettings,ui.usesSuggestedBudget());
+    if(m.vectorTiming!=='unmeasurable'&&lastSettings.formats.length)void runSearch(lastSettings);
     else ui.setProgress({state:'idle'});
     if(m.animated&&m.duration>0)void buildStrip(controller);
   }catch(e){
@@ -144,12 +144,12 @@ function jobOptions(settings,signal,all=formats.filter(f=>settings.formats.inclu
     goal:goalOf(settings),signal,encode,engineVersion:version,cacheSettings:navigator.userAgent,
     sampleFrames:settings.sampleCount,concurrency:configureTrials(settings.concurrency,meta,file.size,all.length)};
 }
-async function runSearch(settings=ui.getSettings(),suggestedBudget=false){
+async function runSearch(settings=ui.getSettings()){
   if(!file||!settings.formats.length)return;
   clearTimeout(restartTimer);job?.abort();cancelSelection();const controller=job=new AbortController();
   const opts=jobOptions(settings,controller.signal);
   if(activeOutput && (!settings.formats.includes(activeOutput.point.profile.format)||!meetsGoal(activeOutput.point,opts.goal))){
-    activeOutput=null;selected=null;ui.setSelected(null);ui.setDownload(null);
+    activeOutput=null;selected=null;ui.setSelected(null);ui.setDownload(null);ui.setPreview(null);release(outputUrls);
   }
   const seen=new Set();
   const stats={startedAt:performance.now(),variants:0,continuous:settings.continuous};
@@ -182,11 +182,7 @@ async function runSearch(settings=ui.getSettings(),suggestedBudget=false){
       }});
       await firstPreview;
       controller.signal.throwIfAborted();
-      let output=result.best;
-      if(!output && followsGoal && suggestedBudget && result.closest && result.closest.bytes<file.size){
-        output=await measureProfile({...opts,profile:result.closest.profile,stage:'full'});
-        controller.signal.throwIfAborted();
-      }
+      const output=result.best;
       if(output&&followsGoal&&activeOutput?.point.id!==output.id){
         selected=output.id;ui.setPoints(ranked(settings),selected);await showResult(output,controller.signal);
         if(activeOutput?.point.id===output.id)stats.firstReadyMs??=performance.now()-stats.startedAt;
@@ -194,9 +190,9 @@ async function runSearch(settings=ui.getSettings(),suggestedBudget=false){
       controller.signal.throwIfAborted();
       if(!output&&followsGoal){activeOutput=null;selected=result.closest?.id??null;ui.setPoints(ranked(settings),selected);ui.setDownload(null);}
       let status;
-      const noSavings=!output && suggestedBudget && result.closest?.bytes>=file.size;
+      const noSavings=!output && settings.automaticSize && !!result.closest;
       if(noSavings){
-        status=tr('The original is already as small as or smaller than the versions tested.','Оригинал уже весит столько же или меньше проверенных вариантов.');
+        status=tr('No tested file is smaller than the original.','Среди проверенных вариантов нет файла меньше оригинала.');
       }else if(!output && result.closest){
         status=settings.goal.mode==='size'
           ? tr('No verified result fits the size limit. Increase the limit or try another format.','Проверенные файлы пока не достигли цели. Увеличьте лимит размера или выберите другой формат.')
@@ -264,12 +260,12 @@ function pick(id){
 function settingsChanged(settings){
   const previous=lastSettings;lastSettings=settings;
   if(!file)return;
-  const goalChanged=previous && JSON.stringify(previous.goal)!==JSON.stringify(settings.goal);
+  const goalChanged=previous && (previous.automaticSize!==settings.automaticSize||JSON.stringify(previous.goal)!==JSON.stringify(settings.goal));
   if(goalChanged)followsGoal=true;
   if(previous?.sampleCount!==settings.sampleCount){for(const [id,p] of points)if(p.stage==='sample')points.delete(id);}
   redraw();
   sliderJob?.abort();clearTimeout(restartTimer);
-  if(job||goalChanged&&points.size){
+  if((job||goalChanged)&&settings.formats.length&&meta.vectorTiming!=='unmeasurable'){
     job?.abort();cancelSelection();
     restartTimer=setTimeout(()=>void runSearch(settings),350);
   }else if(previous && JSON.stringify(previous.profile)!==JSON.stringify(settings.profile)){
@@ -298,7 +294,7 @@ function outputChanged(settings){
   ui.setPoints(ranked(settings),selected);
   searchStats=null;ui.setProgress({state:'idle'});
   if(settings.formats.length && meta.vectorTiming!=='unmeasurable'){
-    restartTimer=setTimeout(()=>void runSearch(settings,ui.usesSuggestedBudget()),150);
+    restartTimer=setTimeout(()=>void runSearch(settings),150);
   }
 }
 async function sample(index){

@@ -65,6 +65,7 @@ export function createWorkbench(root, handlers = {}) {
   const uiButton = (action,name,ic,cls = 'button subtle',attrs='') => `<button type="button" class="${cls}" data-action="${action}" ${attrs}>${ic ? icon(ic) : ''}<span>${t(name)}</span></button>`
   const iconButton = (action,name,ic,attrs='') => `<button type="button" class="icon-button" data-action="${action}" title="${t(name)}" aria-label="${t(name)}" ${attrs}>${icon(ic)}</button>`
   const nativeData = (key,id=key) => `data-el="${key}" id="ny-${id}"`
+  const automaticSize = () => state.mode==='size'&&!state.targetEdited
   function settings() {
     const format = formatById(state.editFormat)
     const profile = {format:state.editFormat,scale:state.scale,fps:state.fps}
@@ -73,11 +74,12 @@ export function createWorkbench(root, handlers = {}) {
       if (current !== undefined) profile[control.key] = current
     }
     return {
-      goal:{mode:state.mode,targetBytes:Math.max(1,Math.round(state.size * ({B:1,KB:1000,MB:1e6,GB:1e9}[state.unit]))),targetSimilarity:state.similarity/100},
+      goal:{mode:state.mode,targetBytes:automaticSize()&&state.source?Math.max(0,state.source.bytes-1):Math.max(1,Math.round(state.size*multiplier())),targetSimilarity:state.similarity/100},
+      automaticSize:automaticSize(),
       formats:[...state.formatsSelected], profile, continuous:state.continuous, concurrency:state.concurrency, baseByFormat:Object.fromEntries(Object.entries(state.values).map(([id,values])=>[id,{...values}])), expert:state.expert, locks:{...state.locks}, sampleCount:state.sampleCount
     }
   }
-  const changed = () => { renderActions(); syncPresetButtons(); if(state.points.length)renderResults(); call('onSettings',settings()) }
+  const changed = () => { renderActions(); syncPresetButtons(); syncFileTarget(); if(state.points.length)renderResults(); call('onSettings',settings()) }
   let resultMarkup=''
   function shell() {
     resultMarkup=''
@@ -171,7 +173,9 @@ export function createWorkbench(root, handlers = {}) {
     slider.setAttribute('aria-valuetext',`${bytes.toLocaleString(language)} B`)
     const hint=el('sizeContext')
     if(hint){
-      if(state.source?.bytes){
+      if(automaticSize()){
+        hint.textContent=t('autoSizeHint')
+      }else if(state.source?.bytes){
         const before=state.source.bytes
         const original=language==='ru'?'Исходный файл':'Original file'
         const percent=Math.floor((1-bytes/before)*100)
@@ -179,6 +183,7 @@ export function createWorkbench(root, handlers = {}) {
         hint.textContent=`${original}: ${fileBytes(before,language)}${reduction}`
       }else hint.textContent=t('sizeHint')
     }
+    el('auto-size').hidden=automaticSize()
   }
   function renderGoal() {
     el('goal').querySelector(`[value="${state.mode}"]`).checked=true
@@ -187,12 +192,19 @@ export function createWorkbench(root, handlers = {}) {
       <div class="number-field target-number"><input ${nativeData('size')} type="number" step="any" min="0.000001" value="${state.size}" required>
       <select aria-label="${t('targetUnit')}" data-el="unit">${['B','KB','MB','GB'].map(unit=>`<option${unit===state.unit?' selected':''}>${unit}</option>`).join('')}</select></div>
       <input data-el="sizeRange" class="range" type="range" min="0" max="9" step="0.001" aria-label="${t('sizeSlider')}">
-      <p class="hint" data-el="sizeContext"></p>` : `
+      <p class="hint" data-el="sizeContext"></p>
+      <button type="button" class="text-button" data-el="auto-size" data-action="auto-size">${t('useAutoSize')}</button>` : `
       <label class="field-label" for="ny-similarity">${t('minSimilarity')}</label>
       <div class="number-field target-number"><input ${nativeData('similarity')} type="number" step="0.1" min="0" max="100" value="${state.similarity}" required><span>%</span></div>
       <input data-el="simRange" class="range" type="range" min="0" max="100" step="0.1" value="${state.similarity}" aria-label="${t('minSimilarity')}">
       <p class="hint">${t('simHint')}</p>`
     syncSizeRange()
+    syncFileTarget()
+  }
+  function setSourceSize(sourceBytes){
+    if(!Number.isFinite(sourceBytes)||sourceBytes<=0)return
+    state.unit=sourceBytes>=1e9?'GB':sourceBytes>=1e6?'MB':sourceBytes>=1000?'KB':'B'
+    state.size=sourceBytes/multiplier()
   }
   function formatNotes() {
     if(!state.source)return ''
@@ -246,7 +258,7 @@ export function createWorkbench(root, handlers = {}) {
   }
   function syncPresetButtons(){
     for(const button of root.querySelectorAll('[data-limit]')){
-      button.setAttribute('aria-pressed',String(state.discord&&state.mode==='size'&&settings().goal.targetBytes===Number(button.dataset.limit)*1e6))
+      button.setAttribute('aria-pressed',String(state.discord&&state.mode==='size'&&!automaticSize()&&settings().goal.targetBytes===Number(button.dataset.limit)*1e6))
     }
   }
   function commitTypes(){
@@ -450,6 +462,9 @@ export function createWorkbench(root, handlers = {}) {
     const playback=videos.length && !sample ? `<div class="playback">${iconButton('play','play','play')}<input data-el="seek" type="range" min="0" max="${videoDuration||1}" value="0" step="0.01" aria-label="${t('seek')}"><output data-el="time">${seconds(0)} / ${seconds(videoDuration)}</output>${audioChoices}</div>` : ''
     footer.innerHTML=`${playback}<div class="source-bar"><span class="file-icon">${icon('file',18)}</span><div class="file-summary"><strong>${esc(source.name || t('file'))}</strong><span>${esc([source.width&&source.height?`${source.width} × ${source.height}`:'',source.originalMime||source.format||source.mime||'',Number.isFinite(source.bytes)?`${source.bytes.toLocaleString(language)} B`:'',source.frames>1?`${source.frames} ${t('frameUnits')}`:'',source.fps>0?`${Number(source.fps.toFixed(2))} fps`:'',source.duration>0?`${Number(source.duration.toFixed(2))} ${t('seconds')}`:''].filter(Boolean).join(' · '))}</span></div>${uiButton('remove','remove','close','remove-button')}</div>${source.importNote?`<p class="import-note">${esc(importNote(source))}</p>`:''}`
     tools.before(footer.querySelector('.source-bar'))
+    const remove=$('[data-action="remove"]')
+    remove.insertAdjacentHTML('beforebegin',uiButton('file-target','smallerThanOriginal','tune','button subtle file-target','aria-controls="compression-settings"'))
+    syncFileTarget()
     if(el('audio')) {
       el('audio').value=videos.some(v=>v.dataset.media===state.audio)?state.audio:'muted'
       videos.forEach(v=>{v.muted=v.dataset.media!==el('audio').value})
@@ -539,14 +554,14 @@ export function createWorkbench(root, handlers = {}) {
     const log=high/Math.max(1,low)>20 && low>0
     const x=(value)=>low===high?50:100*(log?Math.log(Math.max(low,value)/low)/Math.log(high/low):(value-low)/(high-low))
     const goal=settings().goal
-    const target=goal.mode==='size'?goal.targetBytes:goal.targetSimilarity*100
+    const target=goal.mode==='size'?(automaticSize()?state.source?.bytes:goal.targetBytes):goal.targetSimilarity*100
     const {position:y,ticks}=similarityScale(valid.map(scoreOf))
     const targetPosition=goal.mode==='size'?x(target):y(target)
     const targetInRange=goal.mode==='size'?target>=low&&target<=high:targetPosition>=0&&targetPosition<=100
     const percent=scorePercent
     const tickLabels=ticks.map(({top,score,digits})=>`<span style="top:${top}%">${digits===undefined?percent(score):score.toLocaleString(language,{maximumFractionDigits:digits})+'%'}</span>`).join('')
     const guides=ticks.map(tick=>`<i class="plot-guide" style="top:${tick.top}%"></i>`).join('')
-    const targetLabel=`${t(state.mode==='size'?'sizeLimit':'scoreMinimum')} ${goalLabel()}`
+    const targetLabel=automaticSize()?t('originalFileSize'):`${t(state.mode==='size'?'sizeLimit':'scoreMinimum')} ${goalLabel()}`
     const targetMark=targetInRange ? `<i class="chart-target ${state.mode}" style="${state.mode==='size'?'left':'top'}:${targetPosition}%" title="${targetLabel}"></i>`:''
     const groups=new Map()
     for(const point of valid){
@@ -602,7 +617,7 @@ export function createWorkbench(root, handlers = {}) {
       // The controller ranks full encodes by the active goal before passing them to the workbench.
       const best=sorted.find(point=>isFull(point) && fits(point) && state.formatsSelected.includes(point.profile?.format))
       const recommended=best===p && Boolean(state.download)
-      const reason=recommended?(bySize?'bestUnderSize':'bestAtScore'):!isFull(p)?'trialEstimate':fits(p)?(bySize?'withinSize':'withinScore'):(bySize?'outsideSize':'outsideScore')
+      const reason=recommended?(automaticSize()?'bestSmaller':bySize?'bestUnderSize':'bestAtScore'):!isFull(p)?'trialEstimate':fits(p)?(bySize?'withinSize':'withinScore'):(bySize?'outsideSize':'outsideScore')
       const heading=recommended?'recommendedFile':isFull(p)?'selectedFile':'trialFile'
       const reasonText=t(reason).replace('{limit}',goalLabel())
       choiceReason=reasonText
@@ -707,6 +722,14 @@ export function createWorkbench(root, handlers = {}) {
     toggle.setAttribute('aria-expanded',String(state.entryTargetOpen))
     $('.settings-body').hidden=!state.entryTargetOpen
     el('searchAction').hidden=!state.source
+    syncFileTarget()
+  }
+  function syncFileTarget(){
+    const button=$('[data-action="file-target"]')
+    if(!button)return
+    button.setAttribute('aria-expanded',String(state.entryTargetOpen))
+    button.querySelector('span').textContent=automaticSize()?t('smallerThanOriginal'):
+      `${t(state.mode==='size'?'sizeLimit':'scoreMinimum')} ${goalLabel()}`
   }
   root.addEventListener('click', event=>{
     const button=event.target.closest('button,[data-action],tr[data-row]')
@@ -724,6 +747,15 @@ export function createWorkbench(root, handlers = {}) {
       case 'more-types':state.moreTypes=!state.moreTypes;renderTypeChoices();$('[data-action="more-types"]')?.focus();break
       case 'open': el('file').click(); break
       case 'entry-target': state.entryTargetOpen=!state.entryTargetOpen;syncEntryTarget();break
+      case 'file-target':
+        if(state.expanded)toggleExpanded()
+        state.entryTargetOpen=true;syncEntryTarget()
+        el(state.mode==='size'?'size':'similarity').focus()
+        break
+      case 'auto-size':
+        state.targetEdited=false
+        setSourceSize(state.source?.bytes);renderGoal();el('size').focus()
+        changed();break
       case 'remove': call('onRemove');root.querySelector('[data-action=open]')?.focus();break
       case 'library': renderLibrary();el('library').showModal();break
       case 'dismiss-library':el('library').close();break
@@ -759,10 +791,12 @@ export function createWorkbench(root, handlers = {}) {
       if(input){input.value=target.value;input.dispatchEvent(new Event('change',{bubbles:true}))}
       return
     }
-    if(key==='simRange'){state.targetEdited=true;state.similarity=Number(target.value);el('similarity').value=target.value;changed();return}
+    if(key==='simRange'){state.similarity=Number(target.value);el('similarity').value=target.value;changed();return}
     if(key==='size'||key==='similarity'){
       if(target.value!=='' && target.validity.valid){
-        state.targetEdited=true;state[key]=Number(target.value);if(key==='size')syncSizeRange();if(key==='similarity')el('simRange').value=target.value
+        state[key]=Number(target.value)
+        if(key==='size'){state.targetEdited=true;syncSizeRange()}
+        else el('simRange').value=target.value
         changed()
       }else renderActions()
     }
@@ -859,14 +893,9 @@ export function createWorkbench(root, handlers = {}) {
   shell()
   return {
     getSettings:settings,
-    usesSuggestedBudget:()=>!state.targetEdited && state.mode==='size',
     setInitialBudget(sourceBytes){
-      if(state.targetEdited||!Number.isFinite(sourceBytes)||sourceBytes<=0)return
-      const suggested=Math.max(1,Math.floor(sourceBytes*.75))
-      const step=10**Math.max(0,Math.floor(Math.log10(suggested))-1)
-      const bytes=Math.max(1,Math.floor(suggested/step)*step)
-      state.unit=bytes>=1e9?'GB':bytes>=1e6?'MB':bytes>=1000?'KB':'B'
-      state.size=bytes/multiplier();renderGoal();renderActions()
+      if(state.targetEdited)return
+      setSourceSize(sourceBytes);renderGoal();renderActions()
     },
     setProfile:restoreProfile,
     setSource(source){

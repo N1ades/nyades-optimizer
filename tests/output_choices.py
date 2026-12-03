@@ -1,5 +1,6 @@
 """Exercise the quick export controls, live measurements and plotted similarity scale."""
 import argparse
+import base64
 import re
 import subprocess
 import tempfile
@@ -36,6 +37,31 @@ with sync_playwright() as runtime, runtime.chromium.launch(channel="chrome") as 
         path = args.capture / item.suggested_filename
         item.save_as(path)
         return path
+
+    media = Path(__file__).resolve().parents[1] / "assets" / "motion-study.png"
+    payload = page.evaluate_handle("""({name,data}) => {
+      const drop = new DataTransfer();
+      drop.items.add(new File([Uint8Array.from(atob(data), c=>c.charCodeAt(0))], name, {type:'image/apng'}));
+      return drop;
+    }""", {"name":media.name, "data":base64.b64encode(media.read_bytes()).decode()})
+    node('.stage').dispatch_event('drop', {"dataTransfer":payload})
+    target = node('[data-action=file-target]')
+    expect(target).to_have_text("Меньше оригинала")
+    expect(done).to_be_visible(timeout=120000)
+    assert 0<save().stat().st_size<media.stat().st_size
+    page.set_viewport_size({"width":390,"height":850})
+    expect(target).to_be_in_viewport()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    target.click()
+    expect(node('[data-el=size]')).to_be_focused()
+    expected_size = media.stat().st_size / (1_000_000 if media.stat().st_size >= 1_000_000 else 1000)
+    assert float(node('[data-el=size]').input_value()) == expected_size
+    node('[data-el=size]').fill('1')
+    expect(target).to_contain_text("Лимит")
+    node('[data-action=auto-size]').click()
+    expect(target).to_have_text("Меньше оригинала")
+    page.goto(args.url)
+    page.set_viewport_size({"width":1200,"height":850})
 
     page.get_by_role("button", name=re.compile("Discord.*20")).click()
     expect(node('[data-el=size]')).to_have_value("20")

@@ -86,7 +86,7 @@ def test_workbench(capture_dir=None):
             by("button", name="Image", exact=True).click()
             expect(by("img", name="Original preview")).to_be_visible()
             by("button",name="Compression settings").click()
-            assert page.evaluate("ui.getSettings().goal.targetBytes")==58000
+            assert page.evaluate("ui.getSettings().goal.targetBytes")==78291
             size_slider=page.get_by_label("Adjust size limit")
             size_slider.fill("5")
             assert page.evaluate("ui.getSettings().goal.targetBytes")==100000

@@ -6,7 +6,7 @@ Use **Remove file** beside the filename to stop the current job and return to th
 
 ## Choose a target
 
-- **File size** finds the highest measured similarity under the byte limit. Use the slider to explore a wide range or enter an exact number. KB and MB use decimal units. A new source suggests a rounded budget near 75% of its size until the visitor edits a target.
+- **File size** defaults to the highest measured similarity among verified files smaller than the original. Equal scores favor the smaller file. The control beside the filename opens the size or similarity target. Editing the size sets a custom limit. KB and MB use decimal units.
 - **Similarity** finds the smallest measured file that reaches the percentage. Move the slider or type a value. The plot and selection update as measurements become available.
 - **Output format** shows the file types being compared. Expand it to choose encoders.
 - **Advanced settings** includes the selected encoder’s actual parameters. Scale and frame rate are locked by default. A frame rate of zero preserves the source timing. **Encode these settings** measures a particular profile directly. Enable **Keep refining until stopped** for continuing search batches. **Concurrent trials** uses Auto at zero. Auto chooses parallelism from the device and frame size. A manual value limits independent trials, and individual native or desktop codecs can impose a smaller worker limit.
