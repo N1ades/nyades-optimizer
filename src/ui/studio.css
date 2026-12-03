@@ -177,7 +177,7 @@ legend{padding:0}
 .playback input{flex:1;min-width:50px}
 .playback output{font-size:11px;color:var(--muted)}
 .has-expanded{overflow:hidden}
-.preview-panel.expanded{position:fixed;inset:9px;z-index:10;display:flex;flex-direction:column;background:var(--surface);box-shadow:0 12px 65px 22px #000b}
+.preview-panel.expanded{position:fixed;inset:0;align-self:stretch;height:100dvh;border:0;border-radius:0;z-index:10;display:flex;flex-direction:column;background:var(--surface)}
 .expanded .stage{flex:1;height:auto}
 .expanded .panel-bar,.expanded .sample-strip,.expanded .source-bar{flex-shrink:0}
 .sample-strip{border-top:1px solid var(--edge-soft);padding:11px 15px 13px}
@@ -216,16 +216,18 @@ td button{font-size:12px;font-weight:620;min-height:24px;padding:1px 5px 1px 0;t
 .more-results{display:inline-flex;align-items:center;gap:4px;margin:6px 16px}
 .current-result{background:var(--surface);padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px}
 .current-result>div{min-width:0}
-.current-result strong{font-size:13px;font-weight:620}
+.current-result strong{font-size:17px;font-weight:620}
+.current-result{border-bottom:1px solid var(--edge-soft)}
 .current-result .button{flex-shrink:0}
 .current-result p{overflow-wrap:anywhere}
 .measurement-note{padding:9px 16px 13px;font-size:11px}
-.library-dialog{width:min(590px,calc(100% - 26px));max-height:86dvh;overflow:auto;padding:0;border:1px solid var(--edge);border-radius:14px;background:var(--surface);color:var(--text);box-shadow:0 20px 70px #0008}
+.library-dialog{width:min(590px,calc(100% - 26px));height:min(750px,86dvh);max-height:86dvh;overflow:auto;padding:0;border:1px solid var(--edge);border-radius:14px;background:var(--surface);color:var(--text);box-shadow:0 20px 70px #0008}
 .library-dialog::backdrop{background:#121212a8}
 .library-dialog .panel-bar{position:sticky;top:0;background:var(--surface);z-index:1}
 .library-body{padding:17px 19px 21px}
 .library-body>p{font-size:13px;color:var(--muted);line-height:1.5}
 .library-body h3{margin:19px 0 8px;font-size:13px}
+.library-search{display:block;width:100%;margin:12px 0;padding:9px 11px;background:var(--field);color:var(--text);border:1px solid var(--edge);font-size:14px}
 .codec-library-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:5px}
 .codec-library-grid>div{border:1px solid var(--edge-soft);border-radius:6px;background:var(--field);padding:7px 9px;display:flex;flex-direction:column}
 .codec-library-grid strong{font-size:12px;font-weight:570}
@@ -243,8 +245,8 @@ td button{font-size:12px;font-weight:620;min-height:24px;padding:1px 5px 1px 0;t
 .current-result p.goal-note{color:var(--text)}
 .playback select{max-width:28%;padding:3px 4px;min-height:26px;font-size:11px;border:1px solid var(--edge);background:var(--field)}
 .param-slider{display:block;width:100%;margin:1px 0 7px;height:13px}
-.score-help{border-top:1px solid var(--edge-soft);padding:8px 16px 10px;font-size:12px;color:var(--muted)}
-.score-help p{line-height:1.55;margin-top:6px;max-width:76ch}
+.score-help,.result-profile{border-top:1px solid var(--edge-soft);padding:8px 16px 10px;font-size:12px;color:var(--muted)}
+.score-help p,.result-profile p{line-height:1.55;margin-top:6px;max-width:76ch}
 .file-summary span{overflow-wrap:anywhere;line-height:1.4}
 .frontier-curves{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
 .frontier-curves polyline{stroke:var(--accent);stroke-width:1.75;stroke-linejoin:round}

@@ -21,6 +21,10 @@ with sync_playwright() as pw:
             page.get_by_role('button',name='Открыть файл').click()
         picker.value.set_files(Path(__file__).resolve().parents[1]/'assets/nyades-loop.png')
         expect(page.locator('.file-summary')).to_contain_text('nyades-loop.png')
+        page.locator('[data-action=full]').click()
+        assert page.locator('.stage').bounding_box()['height']>page.viewport_size['height']*.55
+        page.keyboard.press('Escape')
+        expect(page.locator('.preview-panel.expanded')).to_have_count(0)
         expect(page.locator('.settings-body')).to_be_visible()
         expect(target_toggle).to_be_hidden()
         page.get_by_role('button',name='Убрать файл').click()

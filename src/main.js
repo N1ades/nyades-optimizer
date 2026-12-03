@@ -115,7 +115,11 @@ async function openFile(input){
     if(m.vectorTiming==='unmeasurable')ui.setError(tr('This SVG uses event-driven timing. The optimizer cannot verify the same playback timeline.','В этом SVG время зависит от событий. Проверить совпадение воспроизведения невозможно.'));
     lastSettings=ui.getSettings();ui.setProgress({state:'idle'});
     if(m.animated&&m.duration>0)void buildStrip(controller);
-  }catch(e){if(!signal.aborted){ui.setProgress({state:'idle'});ui.setError(msg(e));}}
+  }catch(e){
+    if(signal.aborted)return;
+    ui.setProgress({state:'idle'});
+    ui.setError({...tr('Could not open “'+input.name+'”. Choose another image, animation or video.','Не удалось открыть «'+input.name+'». Выберите другое изображение, анимацию или видео.'),detail:msg(e)});
+  }
 }
 async function buildStrip(controller){
   const items=[],input=file,m=meta;
@@ -157,7 +161,12 @@ async function runSearch(settings=ui.getSettings()){
       if(result.best&&followsGoal&&activeOutput?.point.id!==result.best.id){selected=result.best.id;ui.setPoints(ranked(settings),selected);await showResult(result.best,controller.signal);}
       controller.signal.throwIfAborted();
       if(!result.best&&followsGoal){activeOutput=null;ui.setDownload(null);}
-      const status=result.best?undefined:result.closest?tr('No verified result meets this target.','Проверенные файлы пока не достигли цели.'):undefined;
+      let status;
+      if(!result.best && result.closest){
+        status=settings.goal.mode==='size'
+          ? tr('No verified result fits the size limit. Increase the limit or try another format.','Проверенные файлы пока не достигли цели. Увеличьте лимит размера или выберите другой формат.')
+          : tr('No verified result reaches this similarity. Lower the minimum or try another format.','Проверенные файлы пока не достигли цели. Снизьте минимальное сходство или выберите другой формат.');
+      }
       if(result.errors.length){
         const error=result.errors[0];ui.setError(tr(result.errors.length+' trial(s) failed. '+error.profile.format+' — '+error.message,'Не удалось завершить '+result.errors.length+' проб. '+error.profile.format+' — '+error.message));
       }

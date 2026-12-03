@@ -128,6 +128,8 @@ export function createWorkbench(root, handlers = {}) {
       state.expert=event.target.open
     })
     el('library').addEventListener('click', event => { if (event.target === el('library')) el('library').close() })
+    resize.disconnect()
+    resize.observe(el('stage'))
     renderGoal(); renderFormats(); renderExpert(); renderPreview(); renderResults(); renderError(); renderProgress()
   }
   const multiplier=()=>({B:1,KB:1000,MB:1e6,GB:1e9}[state.unit])
@@ -250,7 +252,8 @@ export function createWorkbench(root, handlers = {}) {
   }
   function renderError() {
     const box=el('error'); box.hidden=!state.error
-    box.innerHTML=state.error ? `<span>${esc(localized(state.error))}</span>${iconButton('dismiss-error','dismiss','close')}`:''
+    const detail=state.error?.detail
+    box.innerHTML=state.error ? `<div>${esc(localized(state.error))}${detail?`<details><summary>${t('details')}</summary>${esc(detail)}</details>`:''}</div>${iconButton('dismiss-error','dismiss','close')}`:''
   }
   function importNote(source){
     if(!source.importNote)return ''
@@ -368,6 +371,17 @@ export function createWorkbench(root, handlers = {}) {
       pane.style.setProperty('--plane-w',Math.max(1,w*scale)+'px'); pane.style.setProperty('--plane-h',Math.max(1,h*scale)+'px')
     })
   }
+  function toggleExpanded(){
+    state.expanded=!state.expanded
+    el('previewPanel').classList.toggle('expanded',state.expanded)
+    document.body.classList.toggle('has-expanded',state.expanded)
+    const button=$('[data-action="full"]')
+    button.title=t(state.expanded?'fullScreen':'full')
+    button.setAttribute('aria-label',button.title)
+    button.innerHTML=icon(state.expanded?'close':'full')
+    sizePreview()
+    button.focus({preventScroll:true})
+  }
   function updatePlay() {
     const button=root.querySelector('[data-action="play"]')
     if(!button) return
@@ -389,7 +403,7 @@ export function createWorkbench(root, handlers = {}) {
   function resultSettings(p) {
     const profile=p.profile??{}
     const values=[]
-    if(Number.isFinite(profile.scale)) values.push(`${Math.round(profile.scale)}%`)
+    if(Number.isFinite(profile.scale)) values.push(`${t('scale')} ${Math.round(profile.scale)}%`)
     if(profile.fps>0&&state.source?.kind!=='still') values.push(`${Number(profile.fps.toFixed(2))} fps`)
     for(const c of formatById(profile.format)?.controls||[]) {
       const val=profile[c.key]; if(val!=null) values.push(`${phrases[c.key]?t(c.key):c.label||c.key} ${val}`)
@@ -458,16 +472,23 @@ export function createWorkbench(root, handlers = {}) {
     const fmt=p=>formatById(p.profile?.format)?.label||p.profile?.format||p.format||'—'
     const pct=p=>Number.isFinite(scoreOf(p))?`${scoreOf(p).toFixed(2)}%`:'—'
     const rows=displayed.map(p=>`<tr data-row="${esc(p.id)}" class="${String(p.id)===String(state.selectedId)?'is-selected':''}"><td><button type="button" data-result-id="${esc(p.id)}" data-point="${esc(p.id)}" aria-pressed="${String(p.id)===String(state.selectedId)}" title="${t('selectRow')}">${esc(fmt(p))}</button></td><td title="${esc(p.bytes?.toLocaleString(language))} B">${esc(fileBytes(p.bytes))}</td><td>${esc(pct(p))}</td><td><span class="measure ${isFull(p)?'verified':''}"><i></i>${t(trialLabel(p))}</span></td></tr>`).join('')
-    container.innerHTML=`${chart(state.points)}<div class="table-scroll"><table><thead><tr><th>${t('format')}</th><th>${t('bytes')}</th><th>${t('similarity')}</th><th>${t('state')}</th></tr></thead><tbody>${rows}</tbody></table></div>
-      ${sorted.length>8?uiButton('more',state.showAll?'showLess':'showMore','chevron','text-button more-results'):''}
-      ${p?`<div class="current-result"><div><strong>${esc(fmt(p))} · ${esc(fileBytes(p.bytes))}</strong><p>${esc(p.bytes?.toLocaleString(language))} B · ${esc(resultSettings(p))}</p><p class="goal-note">${esc(targetNote(p))}</p></div>
+    const helpOpen=container.querySelector('.score-help')?.open
+    const profileOpen=container.querySelector('.result-profile')?.open
+    container.innerHTML=`${p?`<div class="current-result"><div><strong>${esc(fmt(p))} · ${esc(fileBytes(p.bytes))}</strong><p>${pct(p)} ${t('similarityStat')} · ${esc(p.bytes?.toLocaleString(language))} B</p><p class="goal-note">${esc(targetNote(p))}</p></div>
         ${state.download ? `<a class="button download-button" data-el="download" href="${esc(state.download.url)}" download="${esc(state.download.name || 'output')}">${icon('download')}${t('download')}</a>` : uiButton('export','verify','download','button secondary',activeJob(state.progress.state)?'disabled':'')}</div>`:''}
+      ${chart(state.points)}<div class="table-scroll"><table><thead><tr><th>${t('format')}</th><th>${t('bytes')}</th><th>${t('similarity')}</th><th>${t('state')}</th></tr></thead><tbody>${rows}</tbody></table></div>
+      ${sorted.length>8?uiButton('more',state.showAll?'showLess':'showMore','chevron','text-button more-results'):''}
+      ${p?`<details class="result-profile"${profileOpen?' open':''}><summary>${t('resultProfile')}</summary><p>${esc(resultSettings(p))}</p></details>`:''}
       ${state.points.some(p=>trialLabel(p)==='sampled')?`<p class="measurement-note">${t('samplesHint')}</p>`:''}<details class="score-help"><summary>${t('scoreHelp')}</summary><p>${t('scoreDetail')}</p>${p?`<p>${esc([p.metricWidth&&p.metricHeight?`${p.metricWidth} × ${p.metricHeight} px`:'',Number.isFinite(p.sampleCount)?`${p.sampleCount} ${t('frameUnits')}`:'',Number.isFinite(p.decodeMs)?`${t('decodeTime')} ${Number(p.decodeMs.toFixed(1))} ms`:''].filter(Boolean).join(' · '))}</p>`:''}</details>`
+    if(helpOpen)container.querySelector('.score-help').open=true
     if(focusedDot) [...container.querySelectorAll('.plot-point')].find(btn=>btn.dataset.point===focusedDot)?.focus({preventScroll:true})
     if(focused) [...container.querySelectorAll('[data-result-id]')].find(btn=>btn.dataset.resultId===focused)?.focus({preventScroll:true})
   }
   function renderLibrary() {
     const input=state.libraryTab==='input'
+    const previousSearch=el('librarySearch')
+    const query=el('library').open && previousSearch ? previousSearch.value : ''
+    const restoreFocus=previousSearch && document.activeElement===previousSearch
     const entries=input?state.imports:state.inventory||state.formats
     const base='https://github.com/N1ades/nyades-optimizer'
     const groups=new Map()
@@ -479,12 +500,32 @@ export function createWorkbench(root, handlers = {}) {
     }
     const groupName=key=>({still:t('stills'),animation:t('animations'),video:t('videos'),vector:t('vectors'),other:t('otherFormats')}[key]||key)
     el('libraryBody').innerHTML=`<div class="library-tabs" role="group" aria-label="${t('library')}">${['output','input'].map(key=>`<button type="button" data-library-tab="${key}" aria-pressed="${key===state.libraryTab}">${t(key==='input'?'imports':'exports')}</button>`).join('')}</div>
-      <p>${t(input?'importIntro':'supportIntro')}</p>${!entries.length?`<p>${t(input?'readDocs':'noLibrary')}</p>`:[...groups].map(([group,matches])=>`<section><h3>${esc(groupName(group))}</h3><div class="codec-library-grid">${matches.map(f=>{
+      <p>${t(input?'importIntro':'supportIntro')}</p>
+      <input type="search" data-el="librarySearch" class="library-search" aria-label="${t('findFormat')}" placeholder="${t('findFormat')}">
+      <p data-el="noMatches" role="status" hidden>${t('noMatches')}</p>
+      ${!entries.length?`<p>${t(input?'readDocs':'noLibrary')}</p>`:[...groups].map(([group,matches])=>`<section><h3>${esc(groupName(group))}</h3><div class="codec-library-grid">${matches.map(f=>{
         const suffix=Array.isArray(f.ext)?f.ext.map(e=>'.'+e).join(', '):f.ext?'.'+f.ext:''
         const detail=[suffix,localized(f.note)||'',f.available===false||f.supported===false?t('unsupported'):''].filter(Boolean).join(' · ')
         return `<div><strong>${esc(f.label||f.id)}</strong>${detail?`<small>${esc(detail)}</small>`:''}</div>`
       }).join('')}</div></section>`).join('')}
       <nav class="library-links" aria-label="${t('documentation')}"><a href="${base}/blob/main/docs/FORMATS.md" target="_blank" rel="noopener noreferrer">${t('formatDocs')}</a><a href="${base}/blob/main/docs/RESEARCH.md" target="_blank" rel="noopener noreferrer">${t('researchDocs')}</a><a href="${base}" target="_blank" rel="noopener noreferrer">GitHub</a></nav>`
+    el('librarySearch').value=query
+    filterLibrary()
+    if(restoreFocus)el('librarySearch').focus({preventScroll:true})
+  }
+  function filterLibrary(){
+    const query=el('librarySearch').value.trim().toLowerCase()
+    let found=false
+    for(const group of el('libraryBody').querySelectorAll('section')){
+      let visible=false
+      for(const card of group.querySelector('.codec-library-grid').children){
+        card.hidden=!card.textContent.toLowerCase().includes(query)
+        if(!card.hidden)visible=true
+      }
+      group.hidden=!visible
+      if(visible)found=true
+    }
+    el('noMatches').hidden=!query || found
   }
   function markPrevious(){
     state.download=null
@@ -551,18 +592,19 @@ export function createWorkbench(root, handlers = {}) {
       }
       case 'dismiss-error':state.error='';renderError();break
       case 'source-playback':state.sampleIndex=-1;state.samplePreview=null;renderPreview();call('onSample',-1);break
-      case 'full':state.expanded=!state.expanded;renderPreview();root.querySelector('[data-action="full"]')?.focus();break
+      case 'full':toggleExpanded();break
       case 'play':void playback();break
     }
   })
   root.addEventListener('input',event=>{
     const target=event.target,key=target.dataset.el
+    if(key==='librarySearch'){filterLibrary();return}
     if(key==='wipe'){state.wipe=Number(target.value);el('stage').style.setProperty('--wipe',state.wipe+'%');return}
     if(key==='seek'){el('stage').querySelectorAll('video').forEach(v=>{if(Number.isFinite(v.duration))v.currentTime=Math.min(Number(target.value),v.duration)});return}
     if(key==='sizeRange'){
       const bytes=Math.max(1,Math.round(10**Number(target.value)))
       state.targetEdited=true;state.size=bytes/multiplier();el('size').value=String(state.size)
-      target.setAttribute('aria-valuetext',`${bytes.toLocaleString(language)} B`);changed();return
+      syncSizeRange();changed();return
     }
     if(target.dataset.forParam||target.dataset.forField){
       const input=target.dataset.forParam?el('expertBody').querySelector(`[data-param="${CSS.escape(target.dataset.forParam)}"]`):el(target.dataset.forField)
@@ -640,7 +682,7 @@ export function createWorkbench(root, handlers = {}) {
       const next=event.key==='Home'?0:event.key==='End'?buttons.length-1:clamp(current+(['ArrowRight','ArrowUp'].includes(event.key)?1:-1),0,buttons.length-1)
       event.preventDefault();buttons.forEach((b,i)=>{b.tabIndex=i===next?0:-1});buttons[next]?.focus({preventScroll:true});return
     }
-    if(event.key==='Escape'&&state.expanded){state.expanded=false;renderPreview();root.querySelector('[data-action="full"]')?.focus()}
+    if(event.key==='Escape'&&state.expanded)toggleExpanded()
     if(event.key==='Tab'&&state.expanded){
       const nodes=[...el('previewPanel').querySelectorAll('button:not(:disabled), select:not(:disabled), input:not(:disabled)')].filter(n=>n.getClientRects().length)
       if(event.shiftKey && document.activeElement===nodes[0]){event.preventDefault();nodes.at(-1)?.focus()}
@@ -657,7 +699,6 @@ export function createWorkbench(root, handlers = {}) {
     event.preventDefault();dragDepth=0;root.classList.remove('file-dragging');requestFile(event.dataTransfer.files[0])
   })
   const resize=new ResizeObserver(()=>sizePreview())
-  resize.observe(root)
   shell()
   return {
     getSettings:settings,

@@ -70,6 +70,16 @@ def test_workbench(capture_dir=None):
             expect(by("dialog").get_by_text("JPEG XL")).to_be_visible()
             by("button",name="Import",exact=True).click()
             expect(by("dialog").get_by_text("Photoshop document")).to_be_visible()
+            search=by("searchbox",name="Find a format or extension")
+            search_y=search.bounding_box()["y"]
+            search.fill(".PSD")
+            expect(by("dialog").get_by_text("Photoshop document")).to_be_visible()
+            search.fill("missing-format")
+            expect(by("dialog").get_by_text("Photoshop document")).to_be_hidden()
+            expect(by("dialog").get_by_role("status")).to_be_visible()
+            assert abs(search.bounding_box()["y"]-search_y)<1
+            search.fill("")
+            expect(by("dialog").get_by_text("Photoshop document")).to_be_visible()
             assert by("link",name="Tested formats").get_attribute("href")=="https://github.com/N1ades/nyades-optimizer/blob/main/docs/FORMATS.md"
             page.keyboard.press("Escape")
             expect(by("dialog")).to_have_count(0)
@@ -98,6 +108,7 @@ def test_workbench(capture_dir=None):
             assert page.locator(".comparison-plane").first.bounding_box()["width"] == 1160
             by("button", name="Expand preview").click()
             expect(page.locator(".preview-panel")).to_have_class(re.compile("expanded"))
+            assert page.locator(".stage").bounding_box()["height"]>page.viewport_size["height"]*.6
             page.keyboard.press("Escape")
             dot=page.locator('.plot-point[tabindex="0"]')
             dot.focus();page.keyboard.press('End');page.keyboard.press('Enter')
@@ -105,6 +116,7 @@ def test_workbench(capture_dir=None):
             with page.expect_download() as downloaded:
                 by("link",name="Download file").click()
             assert downloaded.value.suggested_filename == "chromatic-loop.webp"
+            assert page.locator(".current-result").bounding_box()["y"]<page.locator(".tradeoff").bounding_box()["y"]
             save=Path(tempfile.gettempdir())/"nyades-ui-download-test.webp"
             downloaded.value.save_as(save)
             assert save.read_bytes() == (ROOT/"src/ui/chromatic-loop.webp").read_bytes()
@@ -147,6 +159,9 @@ def test_workbench(capture_dir=None):
             }""")
             page.get_by_role('button',name='Play',exact=True).click()
             page.wait_for_function('playingOutput.currentTime>.15 && !playingOutput.paused')
+            by("button",name="Expand preview").click()
+            assert page.evaluate("document.querySelector('[data-media=output]')===playingOutput && !playingOutput.paused")
+            page.keyboard.press("Escape")
             page.evaluate("""()=>{window.before=playingOutput.currentTime;ui.setSelected('p2');ui.setProgress({state:'searching'});}""")
             page.locator('tbody button').nth(2).click()
             page.wait_for_function('playingOutput.currentTime>before+.1')
