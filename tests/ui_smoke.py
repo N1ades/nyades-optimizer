@@ -110,6 +110,8 @@ def test_workbench(capture_dir=None):
             expect(page.locator(".preview-panel")).to_have_class(re.compile("expanded"))
             assert page.locator(".stage").bounding_box()["height"]>page.viewport_size["height"]*.6
             page.keyboard.press("Escape")
+            expect(page.locator('.tradeoff')).to_be_hidden()
+            page.locator('.result-options > summary').click()
             dot=page.locator('.plot-point[tabindex="0"]')
             dot.focus();page.keyboard.press('End');page.keyboard.press('Enter')
             assert page.evaluate("events.filter(e=>e.name==='point').at(-1).value")=="full2"
@@ -163,6 +165,7 @@ def test_workbench(capture_dir=None):
             assert page.evaluate("document.querySelector('[data-media=output]')===playingOutput && !playingOutput.paused")
             page.keyboard.press("Escape")
             page.evaluate("""()=>{window.before=playingOutput.currentTime;ui.setSelected('p2');ui.setProgress({state:'searching'});}""")
+            page.locator('.result-options > summary').click()
             page.locator('tbody button').nth(2).click()
             page.wait_for_function('playingOutput.currentTime>before+.1')
             assert page.evaluate("document.querySelector('[data-media=output]')===playingOutput && !playingOutput.paused")

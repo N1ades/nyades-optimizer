@@ -15,6 +15,8 @@ Open **Codec library** to distinguish import support from export choices. The di
 
 ## Read the results
 
+The recommended download is the closest measured match within a size limit, or the smallest verified file that meets a similarity target. Its card shows the filename, size, similarity and reason for the choice. Open **Compare versions** to pick another point or row. **Use recommended file** restores the recommendation.
+
 The chart plots file size horizontally and visual similarity vertically. A curve follows the best measured scores as the size increases. Dashed lines represent exploratory trials and solid lines represent verified encodes. Outputs from different media families have separate curves. Tab to the chart, move between points with the arrow keys, and press Enter to inspect a point. The same selection appears in the keyboard-accessible table.
 
 A motion sample can predict a different size from the eventual file, especially when motion, keyframes or audio dominate the bitrate. A still trial encodes an image directly. Selecting a row restores the associated profile. **Encode full file** creates a complete output. **Download file** saves the bytes attached to the selected, verified point. The selected result shows its exact byte count and distance from the active target.

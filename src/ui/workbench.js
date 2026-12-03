@@ -4,13 +4,15 @@ import { phrases } from './strings.js'
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 const num = (value, fallback) => Number.isFinite(Number(value)) ? Number(value) : fallback
 const clamp = (value,min,max) => Math.min(max,Math.max(min,value))
-const fileBytes = input => {
+const unitLabel=(unit,language)=>language==='ru'?({B:'Б',KB:'КБ',MB:'МБ',GB:'ГБ'}[unit]||unit):unit
+const fileBytes = (input,language='en') => {
   const size = Number(input)
   if (!Number.isFinite(size) || size < 0) return '—'
-  if (size < 1000) return `${size} B`
+  const units=['B','KB','MB','GB']
+  if (size < 1000) return `${size}\u00a0${unitLabel('B',language)}`
   const power = Math.min(3, Math.floor(Math.log10(size) / 3))
   const value = size / (1000 ** power)
-  return `${Number(value.toFixed(value >= 100 ? 0 : value >= 10 ? 1 : 2))} ${['B','KB','MB','GB'][power]}`
+  return `${value.toLocaleString(language,{maximumFractionDigits:value >= 100 ? 0 : value >= 10 ? 1 : 2})}\u00a0${unitLabel(units[power],language)}`
 }
 const selected = (ids, id) => ids.includes(id) ? ' checked' : ''
 const scoreOf = point => Number.isFinite(point?.score) ? point.score : Number.isFinite(point?.similarity) ? point.similarity * 100 : NaN
@@ -67,6 +69,7 @@ export function createWorkbench(root, handlers = {}) {
   }
   const changed = () => { renderActions(); if(state.points.length)renderResults(); call('onSettings',settings()) }
   function shell() {
+    const comparing=el('options')?.open ?? false
     document.documentElement.lang = language
     document.title = t('title')
     root.innerHTML = `
@@ -109,8 +112,13 @@ export function createWorkbench(root, handlers = {}) {
             </div>
           </section>
           <section class="panel results-panel" aria-labelledby="results-title">
-            <div class="panel-bar"><h2 id="results-title" tabindex="-1">${icon('chart')}${t('results')}</h2><span data-el="count" class="result-count"></span></div>
+            <div class="panel-bar"><h2 id="results-title" tabindex="-1">${icon('chart')}${t('results')}</h2></div>
             <div data-el="results"></div>
+            <details class="result-options" data-el="options" hidden>
+              <summary>${t('compareOptions')} <span data-el="count" class="result-count"></span></summary>
+              <p class="comparison-hint">${t('compareHint')}</p>
+              <div data-el="measurements"></div>
+            </details>
           </section>
         </div>
       </main>
@@ -121,6 +129,7 @@ export function createWorkbench(root, handlers = {}) {
       <input type="file" data-el="file" hidden>
       <div class="drop-curtain" aria-hidden="true">${icon('upload',36)} <strong>${t('drop')}</strong></div>`
     el('language').value = language
+    el('options').open=comparing
     el('theme').value = theme
     el('expert').open = state.expert
     el('expert').addEventListener('toggle',event => {
@@ -147,7 +156,7 @@ export function createWorkbench(root, handlers = {}) {
         const original=language==='ru'?'Исходный файл':'Original file'
         const percent=Math.floor((1-bytes/before)*100)
         const reduction=percent>0?(language==='ru'?` · цель на ${percent}% меньше`:` · target ${percent}% smaller`):''
-        hint.textContent=`${original}: ${fileBytes(before)}${reduction}`
+        hint.textContent=`${original}: ${fileBytes(before,language)}${reduction}`
       }else hint.textContent=t('sizeHint')
     }
   }
@@ -410,6 +419,11 @@ export function createWorkbench(root, handlers = {}) {
     }
     return values.join(' · ') || t('defaultProfile')
   }
+  function goalLabel(){
+    return state.mode==='size'
+      ? `${state.size.toLocaleString(language,{maximumSignificantDigits:15})}\u00a0${unitLabel(state.unit,language)}`
+      : `${state.similarity.toLocaleString(language)}%`
+  }
   function chart(points) {
     const valid=points.filter(p=>Number.isFinite(scoreOf(p))&&Number.isFinite(p.bytes)&&p.bytes>=0)
     if(!valid.length)return ''
@@ -421,7 +435,8 @@ export function createWorkbench(root, handlers = {}) {
     const goal=settings().goal
     const target=goal.mode==='size'?goal.targetBytes:goal.targetSimilarity*100
     const targetInRange=goal.mode==='size'?target>=low&&target<=high:target>=lowerScore&&target<=100
-    const targetMark=targetInRange ? `<i class="chart-target ${state.mode}" style="${state.mode==='size'?'left':'top'}:${state.mode==='size'?x(target):y(target)}%" title="${t('goal')}"></i>`:''
+    const targetLabel=`${t(state.mode==='size'?'sizeLimit':'scoreMinimum')} ${goalLabel()}`
+    const targetMark=targetInRange ? `<i class="chart-target ${state.mode}" style="${state.mode==='size'?'left':'top'}:${state.mode==='size'?x(target):y(target)}%" title="${targetLabel}"></i>`:''
     const groups=new Map()
     for(const point of valid){
       const stage=isFull(point)?'full':'sample'
@@ -444,45 +459,54 @@ export function createWorkbench(root, handlers = {}) {
     const legendMarkup=[...legend].map(stage=>`<span class="legend-line ${stage}">${t(stage==='full'?'verified':state.source?.animated&&!state.source.vector?'sampled':'trial')}</span>`).join('')
     const normal=valid.filter(p=>String(p.id)!==String(state.selectedId)), current=valid.find(p=>String(p.id)===String(state.selectedId))
     if(current) normal.push(current)
-    return `<figure class="tradeoff"><figcaption><span>${t('simAxis')} ↑</span><span class="curve-legend">${legendMarkup}</span></figcaption><div class="plot-row"><div class="plot-y"><span>100%</span><span>${lowerScore}%</span></div><div class="plot-grid">${curves}${targetMark}
-      ${normal.map((p,i)=>`<button type="button" data-point="${esc(p.id)}" tabindex="${current?p===current?0:-1:i===0?0:-1}" class="plot-point ${isFull(p)?'full-point':''} ${String(p.id)===String(state.selectedId)?'active':''}" style="left:${x(p.bytes)}%;top:${y(scoreOf(p))}%" aria-label="${esc(`${p.profile?.format??''}, ${fileBytes(p.bytes)}, ${scoreOf(p).toFixed(1)}%`)}" title="${esc(`${p.profile?.format??''} · ${fileBytes(p.bytes)} · ${scoreOf(p).toFixed(2)}%`)}"></button>`).join('')}
-      </div></div><div class="plot-x"><span>${fileBytes(low)}</span><span>${t('sizeAxis')} →</span><span>${fileBytes(high)}</span></div></figure>`
-  }
-  function targetNote(point) {
-    const goal=settings().goal, bySize=goal.mode==='size'
-    const delta=bySize?goal.targetBytes-point.bytes:scoreOf(point)-goal.targetSimilarity*100
-    if(!Number.isFinite(delta))return ''
-    const key=bySize?(delta>=0?'sizeUnder':'sizeOver'):(delta>=0?'scoreOver':'scoreUnder')
-    const difference=bySize?fileBytes(Math.abs(delta)):`${Number(Math.abs(delta).toFixed(2))} ${t('scorePoints')}`
-    return `${trialLabel(point)!=='sampled'?'':t('estimated')+' · '}${difference} ${t(key)}`
+    return `<figure class="tradeoff"><figcaption><span>${t('simAxis')} ↑</span><span class="curve-legend">${targetInRange?`<span class="legend-line target">${targetLabel}</span>`:''}${legendMarkup}</span></figcaption><div class="plot-row"><div class="plot-y"><span>100%</span><span>${lowerScore}%</span></div><div class="plot-grid">${curves}${targetMark}
+      ${normal.map((p,i)=>`<button type="button" data-point="${esc(p.id)}" tabindex="${current?p===current?0:-1:i===0?0:-1}" class="plot-point ${isFull(p)?'full-point':''} ${String(p.id)===String(state.selectedId)?'active':''}" style="left:${x(p.bytes)}%;top:${y(scoreOf(p))}%" aria-label="${esc(`${p.profile?.format??''}, ${fileBytes(p.bytes,language)}, ${scoreOf(p).toFixed(1)}%`)}" title="${esc(`${p.profile?.format??''} · ${fileBytes(p.bytes,language)} · ${scoreOf(p).toFixed(2)}%`)}"></button>`).join('')}
+      </div></div><div class="plot-x"><span>${fileBytes(low,language)}</span><span>${t('sizeAxis')} →</span><span>${fileBytes(high,language)}</span></div></figure>`
   }
   function renderResults() {
     el('resultJump').hidden=!state.download
     el('results').closest('section').hidden=!state.source&&!state.points.length
     const container=el('results'); const p=selectedPoint(), hasPoints=state.points.length>0
     el('count').textContent=hasPoints?String(state.points.length):''
+    const measurements=el('measurements')
+    el('options').hidden=!hasPoints
     if(!hasPoints){
+      measurements.replaceChildren()
       container.innerHTML=`<div class="blank-results"><div class="blank-plot" aria-hidden="true">${icon('chart',27)}</div><div><h3>${t('emptyResults')}</h3><p>${t('emptyResultsHint')}</p></div></div>`; return
     }
-    const oldFocus=container.contains(document.activeElement)?document.activeElement:null
+    const oldFocus=measurements.contains(document.activeElement)?document.activeElement:null
     const focused=oldFocus?.dataset.resultId, focusedDot=oldFocus?.matches('.plot-point')?oldFocus.dataset.point:null
     const sorted=state.points
     const displayed=state.showAll?sorted:sorted.slice(0,8)
     if(p&&!displayed.includes(p)&&!state.showAll) displayed.push(p)
     const fmt=p=>formatById(p.profile?.format)?.label||p.profile?.format||p.format||'—'
-    const pct=p=>Number.isFinite(scoreOf(p))?`${scoreOf(p).toFixed(2)}%`:'—'
-    const rows=displayed.map(p=>`<tr data-row="${esc(p.id)}" class="${String(p.id)===String(state.selectedId)?'is-selected':''}"><td><button type="button" data-result-id="${esc(p.id)}" data-point="${esc(p.id)}" aria-pressed="${String(p.id)===String(state.selectedId)}" title="${t('selectRow')}">${esc(fmt(p))}</button></td><td title="${esc(p.bytes?.toLocaleString(language))} B">${esc(fileBytes(p.bytes))}</td><td>${esc(pct(p))}</td><td><span class="measure ${isFull(p)?'verified':''}"><i></i>${t(trialLabel(p))}</span></td></tr>`).join('')
-    const helpOpen=container.querySelector('.score-help')?.open
-    const profileOpen=container.querySelector('.result-profile')?.open
-    container.innerHTML=`${p?`<div class="current-result"><div><strong>${esc(fmt(p))} · ${esc(fileBytes(p.bytes))}</strong><p>${pct(p)} ${t('similarityStat')} · ${esc(p.bytes?.toLocaleString(language))} B</p><p class="goal-note">${esc(targetNote(p))}</p></div>
-        ${state.download ? `<a class="button download-button" data-el="download" href="${esc(state.download.url)}" download="${esc(state.download.name || 'output')}">${icon('download')}${t('download')}</a>` : uiButton('export','verify','download','button secondary',activeJob(state.progress.state)?'disabled':'')}</div>`:''}
-      ${chart(state.points)}<div class="table-scroll"><table><thead><tr><th>${t('format')}</th><th>${t('bytes')}</th><th>${t('similarity')}</th><th>${t('state')}</th></tr></thead><tbody>${rows}</tbody></table></div>
+    const pct=p=>Number.isFinite(scoreOf(p))?`${scoreOf(p).toLocaleString(language,{minimumFractionDigits:2,maximumFractionDigits:2})}%`:'—'
+    const rows=displayed.map(p=>`<tr data-row="${esc(p.id)}" class="${String(p.id)===String(state.selectedId)?'is-selected':''}"><td><button type="button" data-result-id="${esc(p.id)}" data-point="${esc(p.id)}" aria-pressed="${String(p.id)===String(state.selectedId)}" aria-label="${esc([fmt(p),fileBytes(p.bytes,language),pct(p)].join(', '))}" title="${t('selectRow')}">${esc(fmt(p))}</button></td><td title="${esc(p.bytes?.toLocaleString(language))} B">${esc(fileBytes(p.bytes,language))}</td><td>${esc(pct(p))}</td><td><span class="measure ${isFull(p)?'verified':''}"><i></i>${t(trialLabel(p))}</span></td></tr>`).join('')
+    const helpOpen=measurements.querySelector('.score-help')?.open
+    const profileOpen=measurements.querySelector('.result-profile')?.open
+    if(p){
+      const bySize=state.mode==='size', goal=settings().goal
+      const fits=point=>bySize?point.bytes<=goal.targetBytes:scoreOf(point)>=goal.targetSimilarity*100
+      // The controller ranks full encodes by the active goal before passing them to the workbench.
+      const best=sorted.find(point=>isFull(point) && fits(point) && state.formatsSelected.includes(point.profile?.format))
+      const recommended=best===p && Boolean(state.download)
+      const reason=recommended?(bySize?'bestUnderSize':'bestAtScore'):!isFull(p)?'trialEstimate':fits(p)?(bySize?'withinSize':'withinScore'):(bySize?'outsideSize':'outsideScore')
+      const heading=recommended?'recommendedFile':isFull(p)?'selectedFile':'trialFile'
+      const reasonText=t(reason).replace('{limit}',goalLabel())
+      const pending=activeJob(state.progress.state)
+      const fileType=formatById(p.profile?.format)?.ext?.toUpperCase()||fmt(p)
+      container.innerHTML=`<div class="current-result"><div class="result-info"><h3>${t(heading)}</h3><div class="result-format">${esc(fileType)} · ${esc(fileBytes(p.bytes,language))}</div>
+        <p class="goal-note">${esc(reasonText)}</p><p class="result-stats">${t('matchOriginal')} ${pct(p)}${state.download?.name?`<span class="result-filename">${esc(state.download.name)}</span>`:''}</p></div>
+        <div class="result-actions">${state.download ? `<a class="button download-button" data-el="download" href="${esc(state.download.url)}" download="${esc(state.download.name || 'output')}">${icon('download')}${t('download')}</a>` : uiButton('export',pending?'preparing':isFull(p)?'prepareFile':'verify',pending?'':'download','button secondary',pending?'disabled':'')}
+        ${best && best!==p?`<button type="button" class="text-button" data-point="${esc(best.id)}">${t('useRecommended')}</button>`:''}</div></div>`
+    }else container.replaceChildren()
+    measurements.innerHTML=`${chart(state.points)}<div class="table-scroll"><table><caption>${t('chooseByNumbers')}</caption><thead><tr><th>${t('format')}</th><th>${t('bytes')}</th><th>${t('similarity')}</th><th>${t('state')}</th></tr></thead><tbody>${rows}</tbody></table></div>
       ${sorted.length>8?uiButton('more',state.showAll?'showLess':'showMore','chevron','text-button more-results'):''}
-      ${p?`<details class="result-profile"${profileOpen?' open':''}><summary>${t('resultProfile')}</summary><p>${esc(resultSettings(p))}</p></details>`:''}
+      ${p?`<details class="result-profile"${profileOpen?' open':''}><summary>${t('resultProfile')}</summary><p>${esc(p.bytes?.toLocaleString(language))} B · ${esc(resultSettings(p))}</p></details>`:''}
       ${state.points.some(p=>trialLabel(p)==='sampled')?`<p class="measurement-note">${t('samplesHint')}</p>`:''}<details class="score-help"><summary>${t('scoreHelp')}</summary><p>${t('scoreDetail')}</p>${p?`<p>${esc([p.metricWidth&&p.metricHeight?`${p.metricWidth} × ${p.metricHeight} px`:'',Number.isFinite(p.sampleCount)?`${p.sampleCount} ${t('frameUnits')}`:'',Number.isFinite(p.decodeMs)?`${t('decodeTime')} ${Number(p.decodeMs.toFixed(1))} ms`:''].filter(Boolean).join(' · '))}</p>`:''}</details>`
-    if(helpOpen)container.querySelector('.score-help').open=true
-    if(focusedDot) [...container.querySelectorAll('.plot-point')].find(btn=>btn.dataset.point===focusedDot)?.focus({preventScroll:true})
-    if(focused) [...container.querySelectorAll('[data-result-id]')].find(btn=>btn.dataset.resultId===focused)?.focus({preventScroll:true})
+    if(helpOpen)measurements.querySelector('.score-help').open=true
+    if(focusedDot) [...measurements.querySelectorAll('.plot-point')].find(btn=>btn.dataset.point===focusedDot)?.focus({preventScroll:true})
+    if(focused) [...measurements.querySelectorAll('[data-result-id]')].find(btn=>btn.dataset.resultId===focused)?.focus({preventScroll:true})
   }
   function renderLibrary() {
     const input=state.libraryTab==='input'
@@ -674,7 +698,7 @@ export function createWorkbench(root, handlers = {}) {
   root.addEventListener('keydown',event=>{
     if(event.target.matches('.plot-point')&&['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End'].includes(event.key)){
       const byId=new Map(state.points.map(p=>[String(p.id),p]))
-      const buttons=[...el('results').querySelectorAll('.plot-point')].sort((a,b)=>{
+      const buttons=[...el('measurements').querySelectorAll('.plot-point')].sort((a,b)=>{
         const pa=byId.get(a.dataset.point),pb=byId.get(b.dataset.point)
         return pa.bytes-pb.bytes||scoreOf(pa)-scoreOf(pb)
       })
@@ -717,6 +741,7 @@ export function createWorkbench(root, handlers = {}) {
       state.points=[];state.selectedId=null;state.error='';state.showAll=false;state.zoom='fit';state.expanded=false;state.progress={state:'idle'}
       state.fps=0;state.audio='muted'
       el('formats').closest('details').open=false
+      el('options').open=false
       renderGoal();renderPreview();renderResults();renderExpert();renderError();renderProgress()
     },
     setFormats(formats,preferred){

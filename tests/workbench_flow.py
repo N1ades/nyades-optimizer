@@ -57,6 +57,7 @@ def run(url, evidence):
         stats['stillCount']=int(page.locator('[data-el=count]').inner_text())
         stats['stillFrontiers']=page.locator('.frontier-curves polyline').count()
         still=download()
+        still_bytes=still.read_bytes()
         with Image.open(still) as image:
             image.load(); stats['still']=[image.format,image.size,still.stat().st_size]
         assert stats['still'][0]=='WEBP' and stats['still'][1]==(1160,520) and stats['still'][2]<=60000
@@ -68,6 +69,10 @@ def run(url, evidence):
         page.locator('[data-el=wipe]').fill('27')
         expect(page.locator('.stage')).to_have_css('--wipe','27%')
         # Opening a measured curve point restores its profile for manual adjustment.
+        expect(page.get_by_role('heading',name='Recommended file')).to_be_visible()
+        expect(page.locator('.current-result .goal-note')).to_contain_text('60 KB')
+        expect(page.locator('.tradeoff')).to_be_hidden()
+        page.locator('.result-options > summary').click()
         rows=page.locator('tbody button')
         rows.nth(min(1,rows.count()-1)).click()
         page.locator('a[download]').wait_for(timeout=60000)
@@ -75,6 +80,10 @@ def run(url, evidence):
         assert page.locator('[data-el=editFormat]').input_value()=='webp'
         stats['selectedQuality']=page.locator('[data-param=quality]').input_value()
         page.locator('.expert summary').click()
+        expect(page.get_by_role('heading',name='Selected version')).to_be_visible()
+        page.get_by_role('button',name='Use recommended file').click()
+        expect(page.get_by_role('heading',name='Recommended file')).to_be_visible(timeout=60000)
+        assert download().read_bytes()==still_bytes
         page.locator('[value=similarity][name=goal-mode]').locator('..').click()
         page.locator('[data-el=simRange]').fill('92')
         # Goal changes re-rank immediately and trigger a debounced cache-backed search.
@@ -82,6 +91,7 @@ def run(url, evidence):
         complete()
         stats['similarityRows']=page.locator('tbody tr').count()
         stats['similaritySelected']=page.locator('.current-result').inner_text()
+        expect(page.locator('.current-result .goal-note')).to_contain_text('at least 92%')
         assert float(page.locator('tr.is-selected td').nth(2).inner_text().rstrip('%'))>=92
         page.screenshot(path=evidence/'desktop-live.png',full_page=True)
         demo('video')
