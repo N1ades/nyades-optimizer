@@ -2,11 +2,14 @@
 
 Open a local file or try a built-in example. Enter the required file size, choose **Compress file**, then compare and download the result. The **How to use it** guide is available above the workspace. The theme selector in the header offers light, dark and system modes and remembers the selection.
 
+Use **Remove file** beside the filename to stop the current job and return to the file picker.
+
 ## Choose a target
 
 - **File size** finds the highest measured similarity under the byte limit. Use the slider to explore a wide range or enter an exact number. KB and MB use decimal units. A new source suggests a rounded budget near 75% of its size until the visitor edits a target.
 - **Similarity** finds the smallest measured file that reaches the percentage. Move the slider or type a value. The plot and selection update as measurements become available.
-- **Expert controls** includes the selected encoder’s actual parameters. Scale and frame rate are locked by default. A frame rate of zero preserves the source timing. **Encode these settings** measures a particular profile directly. Enable **Keep refining until stopped** for continuing search batches. **Concurrent trials** uses Auto at zero. Auto chooses parallelism from the device and frame size. A manual value limits independent trials, and individual native or desktop codecs can impose a smaller worker limit.
+- **Output format** shows the file types being compared. Expand it to choose encoders.
+- **Advanced settings** includes the selected encoder’s actual parameters. Scale and frame rate are locked by default. A frame rate of zero preserves the source timing. **Encode these settings** measures a particular profile directly. Enable **Keep refining until stopped** for continuing search batches. **Concurrent trials** uses Auto at zero. Auto chooses parallelism from the device and frame size. A manual value limits independent trials, and individual native or desktop codecs can impose a smaller worker limit.
 
 The faded action on first launch becomes available after opening a readable file and selecting an output format. Open **Codec library** to distinguish import support from export choices. The dialog links to the tested inventory and implementation research.
 

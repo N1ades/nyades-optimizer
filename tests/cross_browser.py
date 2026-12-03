@@ -7,6 +7,7 @@ from PIL import Image, ImageDraw
 from playwright.sync_api import sync_playwright
 
 def choose_format(page,codec):
+    page.locator(".format-disclosure:not([open]) > summary").click()
     page.locator('[data-action=all-formats]').click()
     if page.locator('[data-format]:checked').count():page.locator('[data-action=all-formats]').click()
     item=page.locator('[data-format='+codec+']')

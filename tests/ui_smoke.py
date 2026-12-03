@@ -113,7 +113,7 @@ def test_workbench(capture_dir=None):
             page.get_by_label("Comparison view").select_option("swipe")
             if capture_dir:
                 page.screenshot(path=capture_dir/"desktop-comparison.png",full_page=True)
-            page.get_by_text("Expert controls",exact=True).click()
+            page.get_by_text("Advanced settings",exact=True).click()
             assert page.evaluate("ui.getSettings().concurrency")==0
             page.locator('[data-for-field=concurrency]').fill('2')
             assert page.evaluate("ui.getSettings().concurrency")==2

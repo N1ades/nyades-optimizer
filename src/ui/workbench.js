@@ -93,16 +93,17 @@ export function createWorkbench(root, handlers = {}) {
           <section class="panel settings-panel" aria-labelledby="settings-title">
             <div class="panel-bar"><h2 id="settings-title">${icon('tune')}${t('settings')}</h2></div>
             <div class="settings-body">
-              <fieldset><legend>${t('goal')}</legend><div class="goal-tabs" data-el="goal">
+              <fieldset class="goal-picker"><legend class="sr-only">${t('goal')}</legend><div class="goal-tabs" data-el="goal">
                 <label><input type="radio" name="goal-mode" value="size">${icon('box',16)}<span>${t('size')}</span></label>
                 <label><input type="radio" name="goal-mode" value="similarity">${icon('eye',17)}<span>${t('similarity')}</span></label>
               </div></fieldset>
               <div data-el="target"></div>
-              <fieldset class="format-field"><legend>${t('output')}</legend><div data-el="formats"></div></fieldset>
-              <details data-el="expert" class="expert"><summary>${icon('tune',15)}<span>${t('expert')}</span>${icon('chevron',15)}</summary><div data-el="expertBody" class="expert-body"></div></details>
               <div data-el="searchAction" class="search-action"></div>
               <div data-el="progress" class="progress-message" role="status" aria-live="polite"></div>
               <a class="result-jump" href="#results-title" data-el="resultJump" hidden>${t('showResult')} ↓</a>
+              <details class="format-disclosure"><summary>${t('saveFormat')} <span data-el="formatSummary"></span>${icon('chevron',14)}</summary><div data-el="formats"></div></details>
+              <div data-el="formatNotes"></div>
+              <details data-el="expert" class="expert"><summary>${icon('tune',15)}<span>${t('expert')}</span>${icon('chevron',15)}</summary><div data-el="expertBody" class="expert-body"></div></details>
             </div>
           </section>
           <section class="panel results-panel" aria-labelledby="results-title">
@@ -135,6 +136,16 @@ export function createWorkbench(root, handlers = {}) {
     slider.max=String(Math.ceil(Math.log10(Math.max(10000000,(state.source?.bytes||0)*2,bytes))))
     slider.value=String(Math.log10(bytes))
     slider.setAttribute('aria-valuetext',`${bytes.toLocaleString(language)} B`)
+    const hint=el('sizeContext')
+    if(hint){
+      if(state.source?.bytes){
+        const before=state.source.bytes
+        const original=language==='ru'?'Исходный файл':'Original file'
+        const percent=Math.floor((1-bytes/before)*100)
+        const reduction=percent>0?(language==='ru'?` · цель на ${percent}% меньше`:` · target ${percent}% smaller`):''
+        hint.textContent=`${original}: ${fileBytes(before)}${reduction}`
+      }else hint.textContent=t('sizeHint')
+    }
   }
   function renderGoal() {
     el('goal').querySelector(`[value="${state.mode}"]`).checked=true
@@ -143,7 +154,7 @@ export function createWorkbench(root, handlers = {}) {
       <div class="number-field target-number"><input ${nativeData('size')} type="number" step="any" min="0.000001" value="${state.size}" required>
       <select aria-label="${t('targetUnit')}" data-el="unit">${['B','KB','MB','GB'].map(unit=>`<option${unit===state.unit?' selected':''}>${unit}</option>`).join('')}</select></div>
       <input data-el="sizeRange" class="range" type="range" min="0" max="9" step="0.001" aria-label="${t('sizeSlider')}">
-      <p class="hint">${t('sizeHint')}</p>` : `
+      <p class="hint" data-el="sizeContext"></p>` : `
       <label class="field-label" for="ny-similarity">${t('minSimilarity')}</label>
       <div class="number-field target-number"><input ${nativeData('similarity')} type="number" step="0.1" min="0" max="100" value="${state.similarity}" required><span>%</span></div>
       <input data-el="simRange" class="range" type="range" min="0" max="100" step="0.1" value="${state.similarity}" aria-label="${t('minSimilarity')}">
@@ -160,7 +171,16 @@ export function createWorkbench(root, handlers = {}) {
     if(state.source.hasAlpha && opaque.length)notes.push(names(opaque)+' · '+t('opaqueOutput'))
     return notes.map(note=>`<p class="format-note">${esc(note)}</p>`).join('')
   }
+  function updateFormatSummary(){
+    const selected=state.formats.filter(f=>state.formatsSelected.includes(f.id))
+    const types=[...new Set(selected.map(f=>(f.ext||f.id).toUpperCase()))]
+    el('formatSummary').textContent=types.length>2?types.slice(0,2).join(', ')+' +'+(types.length-2):types.join(', ')||(state.source?t('selectFormat'):t('auto'))
+    el('formats').closest('details').hidden=!state.source
+    el('expert').hidden=!state.source
+  }
   function renderFormats() {
+    updateFormatSummary()
+    el('formatNotes').innerHTML=formatNotes()
     const formats = state.formats.filter(f=>f.supported!==false && f.available!==false)
     if (!formats.length) {
       el('formats').innerHTML=`<p class="format-placeholder">${t(state.source?'unavailable':'formatsEmpty')}</p>`; return
@@ -169,7 +189,7 @@ export function createWorkbench(root, handlers = {}) {
     const preferred=[...formats.filter(f=>selectedFormats.has(f.id)),...formats.filter(f=>!selectedFormats.has(f.id))]
     const visible=state.moreFormats ? formats : preferred.slice(0,6)
     el('formats').innerHTML=`<div class="format-chips">${visible.map(f=>`<label class="format-chip"><input type="checkbox" data-format="${esc(f.id)}"${selected(state.formatsSelected,f.id)}><span class="chip-check"></span><span>${esc(f.label || f.id)}</span></label>`).join('')}</div>
-      ${formats.length>6 ? `<button type="button" class="text-button select-formats" data-action="more-formats">${state.moreFormats?t('showFormatsLess'):`${t('moreFormats')} (+${formats.length-6})`}</button>` : ''} ${formats.length>2 ? `<button type="button" class="text-button select-formats" data-action="all-formats">${t(state.formatsSelected.length===formats.length?'none':'all')}</button>` : ''}<div data-el="formatNotes">${formatNotes()}</div>`
+      ${formats.length>6 ? `<button type="button" class="text-button select-formats" data-action="more-formats">${state.moreFormats?t('showFormatsLess'):`${t('moreFormats')} (+${formats.length-6})`}</button>` : ''} ${formats.length>2 ? `<button type="button" class="text-button select-formats" data-action="all-formats">${t(state.formatsSelected.length===formats.length?'none':'all')}</button>` : ''}`
   }
   function optionValue(opt) {return typeof opt === 'object' && opt !== null ? opt.value ?? opt.id : opt}
   function codecControl(format,c) {
@@ -300,7 +320,7 @@ export function createWorkbench(root, handlers = {}) {
     const videoDuration=Number(source.duration)||Number(state.preview?.duration)||0
     const audioChoices=videos.length ? `<select data-el="audio" aria-label="${t('audio')}" title="${t('audio')}"><option value="muted">${t('muted')}</option>${videos.map(v=>`<option value="${v.dataset.media}">${t(v.dataset.media==='source'?'sourceAudio':'outputAudio')}</option>`).join('')}</select>` : ''
     const playback=videos.length && !sample ? `<div class="playback">${iconButton('play','play','play')}<input data-el="seek" type="range" min="0" max="${videoDuration||1}" value="0" step="0.01" aria-label="${t('seek')}"><output data-el="time">${seconds(0)} / ${seconds(videoDuration)}</output>${audioChoices}</div>` : ''
-    footer.innerHTML=`${playback}<div class="source-bar"><span class="file-icon">${icon('file',18)}</span><div class="file-summary"><strong>${esc(source.name || t('file'))}</strong><span>${esc([source.width&&source.height?`${source.width} × ${source.height}`:'',source.originalMime||source.format||source.mime||'',Number.isFinite(source.bytes)?`${source.bytes.toLocaleString(language)} B`:'',source.frames>1?`${source.frames} ${t('frameUnits')}`:'',source.fps>0?`${Number(source.fps.toFixed(2))} fps`:'',source.duration>0?`${Number(source.duration.toFixed(2))} ${t('seconds')}`:''].filter(Boolean).join(' · '))}</span></div>${uiButton('open','replace','upload','replace-button')}</div>${source.importNote?`<p class="import-note">${esc(importNote(source))}</p>`:''}`
+    footer.innerHTML=`${playback}<div class="source-bar"><span class="file-icon">${icon('file',18)}</span><div class="file-summary"><strong>${esc(source.name || t('file'))}</strong><span>${esc([source.width&&source.height?`${source.width} × ${source.height}`:'',source.originalMime||source.format||source.mime||'',Number.isFinite(source.bytes)?`${source.bytes.toLocaleString(language)} B`:'',source.frames>1?`${source.frames} ${t('frameUnits')}`:'',source.fps>0?`${Number(source.fps.toFixed(2))} fps`:'',source.duration>0?`${Number(source.duration.toFixed(2))} ${t('seconds')}`:''].filter(Boolean).join(' · '))}</span></div>${uiButton('remove','remove','close','remove-button')}</div>${source.importNote?`<p class="import-note">${esc(importNote(source))}</p>`:''}`
     if(el('audio')) {
       el('audio').value=videos.some(v=>v.dataset.media===state.audio)?state.audio:'muted'
       videos.forEach(v=>{v.muted=v.dataset.media!==el('audio').value})
@@ -498,6 +518,7 @@ export function createWorkbench(root, handlers = {}) {
     if(frame!==undefined){state.sampleIndex=Number(frame);state.samplePreview=null;state.preview=null;renderPreview();call('onSample',state.sampleIndex);return}
     switch(action){
       case 'open': el('file').click(); break
+      case 'remove': call('onRemove');root.querySelector('[data-action=open]')?.focus();break
       case 'library': renderLibrary();el('library').showModal();break
       case 'dismiss-library':el('library').close();break
       case 'search':call('onSearch',settings());break
@@ -564,7 +585,7 @@ export function createWorkbench(root, handlers = {}) {
       if(!ids.has(state.editFormat)&&ids.size){state.editFormat=state.formatsSelected[0];renderExpert()}
       const all=root.querySelector('[data-action="all-formats"]')
       if(all)all.textContent=t(state.formatsSelected.length===state.formats.length?'none':'all')
-      if(el('formatNotes'))el('formatNotes').innerHTML=formatNotes()
+      updateFormatSummary();el('formatNotes').innerHTML=formatNotes()
       changed();return
     }
     if(key==='editFormat'){state.editFormat=input.value;renderExpert();changed();return}
@@ -636,7 +657,8 @@ export function createWorkbench(root, handlers = {}) {
       state.source=source||null;state.samples=[];state.sampleIndex=-1;state.samplePreview=null;state.preview=null;state.previewStale=false;state.download=null
       state.points=[];state.selectedId=null;state.error='';state.showAll=false;state.zoom='fit';state.expanded=false;state.progress={state:'idle'}
       state.fps=0;state.audio='muted'
-      syncSizeRange();renderPreview();renderResults();renderExpert();renderError();renderProgress()
+      el('formats').closest('details').open=false
+      renderGoal();renderPreview();renderResults();renderExpert();renderError();renderProgress()
     },
     setFormats(formats,preferred){
       const previous=new Set(state.formatsSelected);const first=!state.formats.length

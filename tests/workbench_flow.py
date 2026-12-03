@@ -23,6 +23,7 @@ def run(url, evidence):
         uploads=[]
         page.on("request",lambda req:uploads.append((req.method,req.url)) if req.method not in ["GET","HEAD"] else None)
         def select_only(codec):
+            page.locator(".format-disclosure:not([open]) > summary").click()
             page.locator('[data-action=all-formats]').click()
             # A partial previous selection becomes "all"; a second click clears it.
             if page.locator('[data-format]:checked').count():

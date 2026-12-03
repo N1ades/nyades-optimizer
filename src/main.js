@@ -81,12 +81,18 @@ function displayable(url,mime,kind,signal){
     timeout=setTimeout(bad,3500);node.src=url;
   });
 }
+function clearFile(){
+  revision++;sourceController?.abort();stop();resetUrls();
+  sourceController=null;lastSettings=null;
+  cancelAnimationFrame(drawRequest);drawRequest=0;
+  file=null;meta=null;formats=[];activeOutput=null;selected=null;points=new Map();sampleTimes=[];followsGoal=true;
+  ui.setSource(null);ui.setFormats([]);ui.setError('');ui.setProgress({state:'idle'});
+}
 async function openFile(input){
   if(!(input instanceof File))return;
-  revision++;sourceController?.abort();stop();resetUrls();
+  clearFile();
   const controller=sourceController=new AbortController(),{signal}=controller;
-  file=null;meta=null;formats=[];activeOutput=null;selected=null;points=new Map();sampleTimes=[];followsGoal=true;
-  ui.setSource(null);ui.setFormats([]);ui.setError('');ui.setProgress({state:'loading',message:tr('Reading the source…','Читаю исходный файл…')});
+  ui.setProgress({state:'loading',message:tr('Reading the source…','Читаю исходный файл…')});
   try{
     const m=await inspect(input,{signal});signal.throwIfAborted();m.kind=guessKind(m);
     const available=await formatsFor(input,m);signal.throwIfAborted();
@@ -247,5 +253,5 @@ async function sample(index){
     ui.setPreview({url:blobURL(blob,sampleUrls),mime:'image/png',kind:'still',sampled:true,width:resultMeta.width,height:resultMeta.height});
   }catch(e){if(!controller.signal.aborted)ui.setError(msg(e));}
 }
-const ui=createWorkbench(root,{onFile:openFile,onDemo:demo,onSearch:runSearch,onStop:stop,onSettings:settingsChanged,onPoint:pick,onExport:id=>verify(points.get(id)?.profile,id),onManual:s=>verify(s.profile),onSample:sample});
+const ui=createWorkbench(root,{onFile:openFile,onRemove:clearFile,onDemo:demo,onSearch:runSearch,onStop:stop,onSettings:settingsChanged,onPoint:pick,onExport:id=>verify(points.get(id)?.profile,id),onManual:s=>verify(s.profile),onSample:sample});
 inventory().then(items=>{ui.setInventory(items);ui.setImportInventory(inputInventory(items));}).catch(e=>ui.setError(msg(e)));

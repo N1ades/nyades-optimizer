@@ -10,6 +10,7 @@ with sync_playwright() as pw, pw.chromium.launch(channel="chrome") as browser:
     page.goto(args.url)
     page.locator("[data-demo=still]").click()
     page.locator(".file-summary").wait_for()
+    page.locator(".format-disclosure:not([open]) > summary").click()
     page.locator("[data-action=all-formats]").click()
     if page.locator("[data-format]:checked").count():
         page.locator("[data-action=all-formats]").click()
