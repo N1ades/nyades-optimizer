@@ -1,0 +1,310 @@
+{
+  "platform": "Windows-11-10.0.26300-SP0",
+  "chrome": "158.0.8127.91",
+  "motion": [
+    {
+      "format": "webp-animation",
+      "profile": {
+        "format": "webp-animation",
+        "scale": 25,
+        "fps": 0,
+        "quality": 65
+      },
+      "source": {
+        "width": 1500,
+        "height": 500,
+        "frames": 16,
+        "duration": 2
+      },
+      "inspectMs": 145,
+      "cold": {
+        "ms": 413.7,
+        "bytes": 67166,
+        "estimated": 67166,
+        "score": 85.32904638867728,
+        "outputFrames": 16,
+        "duration": 2,
+        "metricFrames": 16
+      },
+      "warm": [
+        {
+          "count": 0,
+          "ms": 211.4,
+          "bytes": 67166,
+          "estimated": 67166,
+          "score": 85.32904638867728,
+          "outputFrames": 16,
+          "duration": 2,
+          "metricFrames": 16,
+          "times": [
+            211.4,
+            213.8,
+            207
+          ]
+        },
+        {
+          "count": 3,
+          "ms": 49.1,
+          "bytes": 13646,
+          "estimated": 72779,
+          "score": 85.91520445420711,
+          "outputFrames": 3,
+          "duration": 0.375,
+          "metricFrames": 3,
+          "times": [
+            228,
+            49.1,
+            46.3
+          ]
+        },
+        {
+          "count": 9,
+          "ms": 130.9,
+          "bytes": 39142,
+          "estimated": 69586,
+          "score": 85.5698992931391,
+          "outputFrames": 9,
+          "duration": 1.125,
+          "metricFrames": 9,
+          "times": [
+            650.6,
+            130.9,
+            121.4
+          ]
+        }
+      ]
+    },
+    {
+      "format": "h264",
+      "profile": {
+        "format": "h264",
+        "scale": 50,
+        "fps": 0,
+        "quality": 65
+      },
+      "source": {
+        "width": 512,
+        "height": 288,
+        "frames": 72,
+        "duration": 3
+      },
+      "inspectMs": 126.4,
+      "cold": {
+        "ms": 423.5,
+        "bytes": 51153,
+        "estimated": 51153,
+        "score": 95.2413946905722,
+        "outputFrames": 72,
+        "duration": 3,
+        "metricFrames": 16
+      },
+      "warm": [
+        {
+          "count": 0,
+          "ms": 301.9,
+          "bytes": 51153,
+          "estimated": 51153,
+          "score": 95.2413946905722,
+          "outputFrames": 72,
+          "duration": 3,
+          "metricFrames": 16,
+          "times": [
+            301.9,
+            301.2,
+            305
+          ]
+        },
+        {
+          "count": 3,
+          "ms": 35.8,
+          "bytes": 5466,
+          "estimated": 179184,
+          "score": 94.85238274593549,
+          "outputFrames": 3,
+          "duration": 0.122867,
+          "metricFrames": 3,
+          "times": [
+            166.4,
+            35.8,
+            35.8
+          ]
+        },
+        {
+          "count": 9,
+          "ms": 80.5,
+          "bytes": 9304,
+          "estimated": 122432,
+          "score": 94.88428985700475,
+          "outputFrames": 9,
+          "duration": 0.375,
+          "metricFrames": 9,
+          "times": [
+            391.8,
+            80.3,
+            80.5
+          ]
+        }
+      ]
+    },
+    {
+      "format": "native-h264",
+      "profile": {
+        "format": "native-h264",
+        "scale": 50,
+        "fps": 0,
+        "quality": 65
+      },
+      "source": {
+        "width": 512,
+        "height": 288,
+        "frames": 72,
+        "duration": 3
+      },
+      "inspectMs": 123.3,
+      "cold": {
+        "ms": 1125.4,
+        "bytes": 63028,
+        "estimated": 63028,
+        "score": 94.17851617604653,
+        "outputFrames": 72,
+        "duration": 3,
+        "metricFrames": 16
+      },
+      "warm": [
+        {
+          "count": 0,
+          "ms": 448.5,
+          "bytes": 63028,
+          "estimated": 63028,
+          "score": 94.17851617604653,
+          "outputFrames": 72,
+          "duration": 3,
+          "metricFrames": 16,
+          "times": [
+            448.5,
+            419.2,
+            449.5
+          ]
+        },
+        {
+          "count": 3,
+          "ms": 222.5,
+          "bytes": 5820,
+          "estimated": 29695,
+          "score": 94.21049373808198,
+          "outputFrames": 3,
+          "duration": 0.125,
+          "metricFrames": 3,
+          "times": [
+            230.6,
+            222.5,
+            214.2
+          ]
+        },
+        {
+          "count": 9,
+          "ms": 273.6,
+          "bytes": 8832,
+          "estimated": 65058,
+          "score": 94.2077199408361,
+          "outputFrames": 9,
+          "duration": 0.375,
+          "metricFrames": 9,
+          "times": [
+            292.8,
+            273.6,
+            267.8
+          ]
+        }
+      ]
+    }
+  ],
+  "still": {
+    "limit": 45000,
+    "inspectMs": 7.6,
+    "cold": {
+      "ms": 650.3,
+      "bytes": 40481,
+      "engineScore": 98.48156204986229,
+      "score": 97.81412563739904,
+      "profile": {
+        "format": "jpeg",
+        "scale": 100,
+        "fps": 0,
+        "quality": 94,
+        "chroma": "4:2:0"
+      },
+      "samples": 12,
+      "full": 0
+    },
+    "warm": {
+      "ms": 1.5,
+      "bytes": 40481,
+      "engineScore": 98.48156204986229,
+      "score": 97.81412563739904,
+      "profile": {
+        "format": "jpeg",
+        "scale": 100,
+        "fps": 0,
+        "quality": 94,
+        "chroma": "4:2:0"
+      },
+      "samples": 0,
+      "full": 0
+    },
+    "canvas": {
+      "q": 75,
+      "bytes": 44159,
+      "score": 97.75497469674721,
+      "ms": 172.9,
+      "encodes": 12
+    }
+  },
+  "network": {
+    "inputs": 2,
+    "inputBytes": 9424,
+    "distinctOutputs": 2,
+    "browserHttpRequests": 70,
+    "serverRequests": 37,
+    "offOriginRequests": 0,
+    "requestsWithBodyOrWriteMethod": 0,
+    "webSockets": 0,
+    "staticPaths": [
+      "/",
+      "/src/browser-still.js",
+      "/src/codecs/animation.js",
+      "/src/codecs/bootstrap.js",
+      "/src/codecs/core.js",
+      "/src/codecs/encoding.js",
+      "/src/codecs/formats.js",
+      "/src/codecs/index.js",
+      "/src/codecs/metric.js",
+      "/src/codecs/still-wasm.js",
+      "/src/codecs/worker.js",
+      "/src/desktop/adapter.js",
+      "/src/desktop/apng.js",
+      "/src/desktop/formats.js",
+      "/src/main.js",
+      "/src/media.js",
+      "/src/search/cache.js",
+      "/src/search/index.js",
+      "/src/search/space.js",
+      "/src/ui/chromatic-loop.webp",
+      "/src/ui/icons.js",
+      "/src/ui/mark.svg",
+      "/src/ui/strings.js",
+      "/src/ui/studio.css",
+      "/src/ui/workbench.js",
+      "/src/vector.js",
+      "/src/worker-runner.js",
+      "/vendor/avif/avif_dec.js",
+      "/vendor/avif/avif_dec.wasm",
+      "/vendor/avif/avif_enc.js",
+      "/vendor/avif/avif_enc.wasm",
+      "/vendor/avif/meta.js",
+      "/vendor/ffmpeg/ffmpeg-core.js",
+      "/vendor/ffmpeg/ffmpeg-core.wasm",
+      "/vendor/jxl/meta.js"
+    ]
+  }
+}
