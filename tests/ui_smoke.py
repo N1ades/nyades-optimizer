@@ -62,8 +62,8 @@ def test_workbench(capture_dir=None):
             page.route("**/src/main.js", lambda route: route.fulfill(content_type="text/javascript", body=CONTROLLER))
             page.goto(f"http://127.0.0.1:{server.server_port}")
             by = page.get_by_role
-            expect(by("button", name="Find best settings")).to_be_disabled()
-            expect(by("heading", name="Drop a file here")).to_be_visible()
+            expect(by("button", name="Compress file")).to_be_disabled()
+            expect(by("heading", name="Make your file smaller")).to_be_visible()
             if capture_dir:
                 page.screenshot(path=capture_dir / "desktop-initial.png")
             by("button", name="Codec library").click()
@@ -85,7 +85,7 @@ def test_workbench(capture_dir=None):
             assert page.evaluate("ui.getSettings().locks.scale && ui.getSettings().locks.fps")
             by("radio", name="Similarity").check()
             page.get_by_label("Minimum similarity", exact=True).first.fill("93.2")
-            by("button", name="Find best settings").click()
+            by("button", name="Compress file").click()
             expect(by("button", name="Pause search")).to_be_enabled()
             by("button", name="Pause search").click()
             expect(by("button", name="Resume search")).to_be_enabled()
@@ -128,12 +128,12 @@ def test_workbench(capture_dir=None):
             assert page.evaluate("events.find(e=>e.name==='manual').value.profile.chroma")=="4:4:4"
             assert page.evaluate("ui.getSettings().profile.scale")==89
             page.get_by_label("Interface language").select_option("ru")
-            expect(by("heading",name="Медиаоптимизатор")).to_be_visible()
+            expect(by("heading",name="Сжатие файлов")).to_be_visible()
             page.locator('input[type=file]').set_input_files({"name":"unusual.xyz","mimeType":"application/octet-stream","buffer":b"test"})
             expect(page.get_by_text("unusual.xyz",exact=True)).to_be_visible()
             page.evaluate("ui.setSource(null);ui.setFormats([])")
             page.set_viewport_size({"width":390,"height":844})
-            expect(by("heading",name="Перетащите файл сюда")).to_be_visible()
+            expect(by("heading",name="Уменьшите размер файла")).to_be_visible()
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             if capture_dir:
                 page.screenshot(path=capture_dir/"mobile-initial.png",full_page=True)

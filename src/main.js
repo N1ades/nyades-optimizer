@@ -54,7 +54,7 @@ function stop(){
 }
 function resetUrls(){release(sourceUrls);release(outputUrls);release(sampleUrls);}
 async function demo(type){
-  const demos={still:['./src/ui/chromatic-loop.webp','chromatic-loop.webp','image/webp'],animation:['./assets/nyades-loop.png','nyades-loop.png','image/apng'],video:['./assets/chromatic-motion.mp4','chromatic-motion.mp4','video/mp4']};
+  const demos={still:['./src/ui/chromatic-loop.webp','chromatic-loop.webp','image/webp'],animation:['./assets/motion-study.png','motion-study.png','image/apng'],video:['./assets/chromatic-motion.mp4','chromatic-motion.mp4','video/mp4']};
   const item=demos[type]||demos.still;
   const token=++revision;
   try{

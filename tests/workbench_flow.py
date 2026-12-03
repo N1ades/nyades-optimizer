@@ -87,7 +87,7 @@ def run(url, evidence):
         select_only('h264')
         page.locator('[data-el=language]').select_option('ru')
         page.set_viewport_size({"width":390,"height":844})
-        expect(page.get_by_role('heading',name='Медиаоптимизатор')).to_be_visible()
+        expect(page.get_by_role('heading',name='Сжатие файлов')).to_be_visible()
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         page.locator('.expert summary').click()
         page.locator('[data-for-field=sampleCount]').fill('3')

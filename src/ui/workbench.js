@@ -21,7 +21,17 @@ const seconds = value => {
   return `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2,'0')}.${Math.floor(t*10)%10}`
 }
 
+import {installSelectMenu} from './select-menu.js'
+
 export function createWorkbench(root, handlers = {}) {
+  installSelectMenu(root)
+  let theme='system'
+  try {theme=localStorage.getItem('optimizer.theme')||theme}catch{}
+  function applyTheme(value){
+    theme=['dark','light','system'].includes(value)?value:'system'
+    document.documentElement.dataset.theme=theme
+  }
+  applyTheme(theme)
   let language
   try {language = localStorage.getItem('nyades.optimizer.language')} catch {}
   if (!['ru','en'].includes(language)) language = navigator.language.toLowerCase().startsWith('ru') ? 'ru' : 'en'
@@ -58,19 +68,20 @@ export function createWorkbench(root, handlers = {}) {
   const changed = () => { renderActions(); if(state.points.length)renderResults(); call('onSettings',settings()) }
   function shell() {
     document.documentElement.lang = language
-    document.title = `${t('title')} · Nyades`
+    document.title = t('title')
     root.innerHTML = `
       <header class="masthead"><div class="mast-inner">
-        <div class="brand"><img src="./src/ui/nyades-lab.svg" width="142" height="25" alt="Nyades Lab"></div>
-        <div class="mast-actions">${uiButton('library','library','book','mast-link')}
-          <span class="mast-separator"></span><label class="locale">${icon('globe',16)}
-            <select data-el="language" aria-label="${t('language')}"><option value="en">EN</option><option value="ru">RU</option></select>${icon('chevron',13)}
+        <h1>${t('title')}</h1>
+        <div class="mast-actions">${uiButton('library','library','book','mast-link',`aria-label="${t('library')}"`)}
+          <label class="locale theme-control"><span>${t('theme')}</span>
+            <select data-el="theme" aria-label="${t('theme')}">${['system','dark','light'].map(v=>`<option value="${v}">${t(v)}</option>`).join('')}</select>${icon('chevron',13)}
+          </label>
+          <label class="locale">${icon('globe',16)}
+            <select data-el="language" aria-label="${t('language')}"><option value="en" data-label="English">EN</option><option value="ru" data-label="Русский">RU</option></select>${icon('chevron',13)}
           </label>
         </div></div></header>
       <main class="work-area">
-        <div class="page-heading"><div><h1>${t('title')}</h1><p>${t('subtitle')}</p></div>
-          <div class="local-status" title="${t('inBrowser')}">${icon('shield',15)}<span>${t('local')}</span></div>
-        </div>
+        <details class="quick-guide"><summary>${t('guide')}</summary><ol>${['guideOpen','guideTarget','guideSave'].map(key=>`<li>${t(key)}</li>`).join('')}</ol></details>
         <div data-el="error" class="error-banner" role="alert" hidden></div>
         <div class="studio-layout">
           <section class="panel preview-panel" data-el="previewPanel" aria-labelledby="preview-title">
@@ -91,10 +102,11 @@ export function createWorkbench(root, handlers = {}) {
               <details data-el="expert" class="expert"><summary>${icon('tune',15)}<span>${t('expert')}</span>${icon('chevron',15)}</summary><div data-el="expertBody" class="expert-body"></div></details>
               <div data-el="searchAction" class="search-action"></div>
               <div data-el="progress" class="progress-message" role="status" aria-live="polite"></div>
+              <a class="result-jump" href="#results-title" data-el="resultJump" hidden>${t('showResult')} ↓</a>
             </div>
           </section>
           <section class="panel results-panel" aria-labelledby="results-title">
-            <div class="panel-bar"><h2 id="results-title">${icon('chart')}${t('results')}</h2><span data-el="count" class="result-count"></span></div>
+            <div class="panel-bar"><h2 id="results-title" tabindex="-1">${icon('chart')}${t('results')}</h2><span data-el="count" class="result-count"></span></div>
             <div data-el="results"></div>
           </section>
         </div>
@@ -106,6 +118,7 @@ export function createWorkbench(root, handlers = {}) {
       <input type="file" data-el="file" hidden>
       <div class="drop-curtain" aria-hidden="true">${icon('upload',36)} <strong>${t('drop')}</strong></div>`
     el('language').value = language
+    el('theme').value = theme
     el('expert').open = state.expert
     el('expert').addEventListener('toggle',event => {
       if (el('expert') !== event.target) return
@@ -401,6 +414,8 @@ export function createWorkbench(root, handlers = {}) {
     return `${trialLabel(point)!=='sampled'?'':t('estimated')+' · '}${difference} ${t(key)}`
   }
   function renderResults() {
+    el('resultJump').hidden=!state.download
+    el('results').closest('section').hidden=!state.source&&!state.points.length
     const container=el('results'); const p=selectedPoint(), hasPoints=state.points.length>0
     el('count').textContent=hasPoints?String(state.points.length):''
     if(!hasPoints){
@@ -527,6 +542,11 @@ export function createWorkbench(root, handlers = {}) {
   root.addEventListener('change',event=>{
     const input=event.target,key=input.dataset.el
     if(key==='file'){requestFile(input.files?.[0]);input.value='';return}
+    if(key==='theme'){
+      applyTheme(input.value)
+      try{localStorage.setItem('optimizer.theme',theme)}catch{}
+      return
+    }
     if(key==='language'){
       language=input.value;try{localStorage.setItem('nyades.optimizer.language',language)}catch{}
       shell();return

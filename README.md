@@ -1,4 +1,4 @@
-# NYADES Optimizer
+# File compressor
 
 [Open the optimizer](https://n1ades.github.io/nyades-optimizer/) · [Format support](docs/FORMATS.md) · [Measured performance](benchmarks/README.md)
 
@@ -6,7 +6,7 @@ Find the best measured version of a picture, animation or video for a file-size 
 
 1. Drop a file or open one of the three examples.
 2. Select **File size** or **Similarity**, set your target and choose the output formats to compare.
-3. Start the search. For motion, adjust how many frames each quick trial samples. The curve distinguishes estimates from measured full-file results. Moving the target ranks existing results immediately.
+3. Select **Compress file**. For motion, adjust how many frames each quick trial samples. The curve distinguishes estimates from measured full-file results. Moving the target ranks existing results immediately.
 4. Click a point to restore its settings, compare the result at 100% zoom, and download the verified output. Enable continuous search to keep exploring new settings until you stop or exhaust the available profiles.
 
 Searches keep resolution and frame rate fixed by default. Expert controls expose the selected encoder’s actual options. The English and Russian interfaces include a keyboard-accessible results table and a mobile layout.

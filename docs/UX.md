@@ -1,6 +1,6 @@
 # Using the optimizer
 
-Open a local file or try one of the three built-in examples. The loop in the welcome image is also the still example. Its ridges, smooth shading and dark background make it easy to inspect the loss of edge detail and the appearance of color bands.
+Open a local file or try a built-in example. Enter the required file size, choose **Compress file**, then compare and download the result. The **How to use it** guide is available above the workspace. The theme selector in the header offers light, dark and system modes and remembers the selection.
 
 ## Choose a target
 
