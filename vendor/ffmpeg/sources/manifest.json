@@ -1,0 +1,121 @@
+[
+  {
+    "project": "ffmpegwasm/ffmpeg.wasm",
+    "ref": "71aa99d37c02a7b4c435275ca9ef50e612f6efa1",
+    "commit": "71aa99d37c02a7b4c435275ca9ef50e612f6efa1",
+    "file": "ffmpeg.wasm-71aa99d37c.tar.gz",
+    "sha256": "53c5842f160cece0e39345876f9483b56aa84b966637ff6f624353a0fa884219"
+  },
+  {
+    "project": "FFmpeg/FFmpeg",
+    "ref": "n5.1.4",
+    "commit": "4729204c17f756e186d622060088371d10b34f7e",
+    "file": "FFmpeg-4729204c17.tar.gz",
+    "sha256": "0d7ad57d4dd851d577fc6c19e5cec5b6e5faaeb2dbd52ab76127e3c3763fec6d"
+  },
+  {
+    "project": "ffmpegwasm/x264",
+    "ref": "4-cores",
+    "commit": "33cac6b77d5b9259c552156013a817ab23119612",
+    "file": "x264-33cac6b77d.tar.gz",
+    "sha256": "75434a5a1f2d7d4314821c6054dd300731d69e2fa73314ba4a5ec9df38d4ec80"
+  },
+  {
+    "project": "ffmpegwasm/x265",
+    "ref": "3.4",
+    "commit": "2bb5520e9596f361bf0ed81b3b8da0d7fd999069",
+    "file": "x265-2bb5520e95.tar.gz",
+    "sha256": "e5254828f5db7bc375d385e31247861d25facee87b43fa2d08ea3ab5569672ab"
+  },
+  {
+    "project": "ffmpegwasm/libvpx",
+    "ref": "v1.13.1",
+    "commit": "10b9492dcf05b652e2e4b370e205bd605d421972",
+    "file": "libvpx-10b9492dcf.tar.gz",
+    "sha256": "12181ed27342415e8b01bf09abfbf1dfa27a6a32f302fb78b48bd70efe50f702"
+  },
+  {
+    "project": "ffmpegwasm/lame",
+    "ref": "master",
+    "commit": "2badea1974ae36cb8312afe99cff1e6b3b5decee",
+    "file": "lame-2badea1974.tar.gz",
+    "sha256": "0d97ba0776988f5730e0ce1fa936e7c5d6836c757993ba55073513fe89cf410a"
+  },
+  {
+    "project": "ffmpegwasm/Ogg",
+    "ref": "v1.3.4",
+    "commit": "bada45718453ac27b56773ae663f7e65112f6a6e",
+    "file": "Ogg-bada457184.tar.gz",
+    "sha256": "4d61f8dfa248276c42bd5404b1a87ae9d8a0d58791f55e20018c7b39b38d8823"
+  },
+  {
+    "project": "ffmpegwasm/theora",
+    "ref": "v1.1.1",
+    "commit": "7ffd8b2ecfc2d93ae5e16028e7528e609266bfbf",
+    "file": "theora-7ffd8b2ecf.tar.gz",
+    "sha256": "c38e6a3fb19566a44dcb283323c48311dd484f1416f3f34676d3e7fd252dfbc5"
+  },
+  {
+    "project": "ffmpegwasm/opus",
+    "ref": "v1.3.1",
+    "commit": "e85ed7726db5d677c9c0677298ea0cb9c65bdd23",
+    "file": "opus-e85ed7726d.tar.gz",
+    "sha256": "c6d574b17d70b8c289d997a8ac81314cf1fd8c52237c421b2ee34e69cea85bf8"
+  },
+  {
+    "project": "ffmpegwasm/vorbis",
+    "ref": "v1.3.3",
+    "commit": "7798164043197d7e33f02de4353ce2aa5b248225",
+    "file": "vorbis-7798164043.tar.gz",
+    "sha256": "69b87cafe2815d02609886a63b9d4c0b7461e1e2f6ecf3960ede04053da6e96a"
+  },
+  {
+    "project": "ffmpegwasm/zlib",
+    "ref": "v1.2.11",
+    "commit": "cacf7f1d4e3d44d871b605da3b647f07d718623f",
+    "file": "zlib-cacf7f1d4e.tar.gz",
+    "sha256": "6d4d6640ca3121620995ee255945161821218752b551a1a180f4215f7d124d45"
+  },
+  {
+    "project": "ffmpegwasm/libwebp",
+    "ref": "v1.3.2",
+    "commit": "ca332209cb5567c9b249c86788cb2dbf8847e760",
+    "file": "libwebp-ca332209cb.tar.gz",
+    "sha256": "1676107dc385f9bf6cb4c2b94d4a9359d1fd95ab6309cb587191a742df292fe2"
+  },
+  {
+    "project": "ffmpegwasm/freetype2",
+    "ref": "VER-2-10-4",
+    "commit": "6a2b3e4007e794bfc6c91030d0ed987f925164a8",
+    "file": "freetype2-6a2b3e4007.tar.gz",
+    "sha256": "09acceb42508c65b7b744cc2ad01d7548868ca57babc39f7683ec3c0f7541e8c"
+  },
+  {
+    "project": "fribidi/fribidi",
+    "ref": "v1.0.9",
+    "commit": "f9e8e71a6fbf4a4619481284c9f484d10e559995",
+    "file": "fribidi-f9e8e71a6f.tar.gz",
+    "sha256": "65ff6fb1a478c4d90ae16825da8c97b8a63e2674f8a2d6dae8800f89089640ba"
+  },
+  {
+    "project": "harfbuzz/harfbuzz",
+    "ref": "5.2.0",
+    "commit": "4a1d891c6317d2c83e5f3c2607ec5f5ccedffcde",
+    "file": "harfbuzz-4a1d891c63.tar.gz",
+    "sha256": "69ba7c7a42643a3654781242016dd09245cab7353fc2a02cecb710e479c9a881"
+  },
+  {
+    "project": "libass/libass",
+    "ref": "0.15.0",
+    "commit": "d149636f502f5774ae1a8fb4c554b122674393b2",
+    "file": "libass-d149636f50.tar.gz",
+    "sha256": "5cfe23562fa623a3b209d156ad469aeb2e31f69bf6b256ea737d87d9ed89301d"
+  },
+  {
+    "project": "sekrit-twc/zimg",
+    "ref": "release-3.0.5",
+    "commit": "e5b0de6bebbcbc66732ed5afaafef6b2c7dfef87",
+    "file": "zimg-e5b0de6beb.tar.gz",
+    "sha256": "3ab062eff30067799997bc3e911c0108a5b8cbcd6e0ef14053f17ff0ecd0add8"
+  }
+]

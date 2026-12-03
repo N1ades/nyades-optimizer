@@ -1,0 +1,6 @@
+* text=auto
+*.wasm binary
+*.png binary
+*.webp binary
+*.mp4 binary
+*.gif binary

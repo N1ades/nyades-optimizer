@@ -1,0 +1,99 @@
+{
+  "@imagemagick/magick-wasm": {
+    "version": "0.0.46",
+    "integrity": "sha512-0HKJmmqUTFwXm6Z/1lGtOx7JE/FpZiJg8sXBnAho1NgzunEOkgUILU7rskUnYbtdG/hJiFe9viVatWuWDZ9S0g==",
+    "registry": "https://registry.npmjs.org/@imagemagick/magick-wasm/-/magick-wasm-0.0.46.tgz",
+    "upstream": {
+      "url": "git+https://github.com/dlemstra/magick-wasm.git",
+      "type": "git"
+    },
+    "commit": "137a421b5d5f87747fb2d411c6c7d6db95e6065f",
+    "files": [
+      "LICENSE",
+      "NOTICE",
+      "dist/index.js",
+      "dist/x86/magick.wasm"
+    ]
+  },
+  "mediabunny": {
+    "version": "1.66.5",
+    "integrity": "sha512-g2H+TdA0cKszM4ZKae9JszxWKLUpmte1Je/F9TY5Et0uO9a6k82V7HGrI3X9RT6ILFOK3Vi2nB9SjifWn5yyPw==",
+    "registry": "https://registry.npmjs.org/mediabunny/-/mediabunny-1.66.5.tgz",
+    "upstream": {
+      "url": "git+https://github.com/Vanilagy/mediabunny.git",
+      "type": "git"
+    },
+    "commit": "52ca0157194bad6ae3f2a4238cf7cffaa7b8449a",
+    "files": [
+      "LICENSE",
+      "dist/bundles/mediabunny.min.mjs"
+    ]
+  },
+  "svgo": {
+    "version": "4.1.0",
+    "integrity": "sha512-bkxnTg1kSU0guhIBmibA6UUhrQmPVA1XsQLN+ylCd+UWzbnLkySOcXpyk1mrl05f+pcaCx2eHb+sp6BgMZWX+Q==",
+    "registry": "https://registry.npmjs.org/svgo/-/svgo-4.1.0.tgz",
+    "upstream": {
+      "url": "git://github.com/svg/svgo.git",
+      "type": "git"
+    },
+    "commit": null,
+    "files": [
+      "LICENSE",
+      "dist/svgo.browser.js"
+    ]
+  },
+  "@jsquash/jpeg": {
+    "version": "1.6.0",
+    "integrity": "sha512-zwN46Awh1VM6gXlIcALwb5WzqK5H2e6+Awcs1QP8AvS8ohsK/sbE4esvmH4jhlhW7+CgiUUww66vg0aTnlSIMA==",
+    "registry": "https://registry.npmjs.org/@jsquash/jpeg/-/jpeg-1.6.0.tgz",
+    "upstream": {
+      "url": "git+https://github.com/jamsinclair/jSquash.git",
+      "type": "git"
+    },
+    "commit": "1f62015f53e28bd18b2d7c8a3ca3326577efc445",
+    "files": [
+      "LICENSE",
+      "meta.js",
+      "codec/LICENSE.codec.md",
+      "codec/enc/mozjpeg_enc.js",
+      "codec/enc/mozjpeg_enc.wasm"
+    ]
+  },
+  "@jsquash/webp": {
+    "version": "1.5.0",
+    "integrity": "sha512-KggLoj2MnRSfIqTeKe1EmbljTX2vuV7mh79k89PCL1pyqiDULcPM1L47twxXt0hkb68F70bXiL31MxsuoZtKFw==",
+    "registry": "https://registry.npmjs.org/@jsquash/webp/-/webp-1.5.0.tgz",
+    "upstream": {
+      "url": "git+https://github.com/jamsinclair/jSquash.git",
+      "type": "git"
+    },
+    "commit": "8bcd212da8c2be7c9c223e8f222eb3d9574a713b",
+    "files": [
+      "LICENSE",
+      "meta.js",
+      "codec/LICENSE.codec.md",
+      "codec/enc/webp_enc.js",
+      "codec/enc/webp_enc.wasm",
+      "codec/enc/webp_enc_simd.js",
+      "codec/enc/webp_enc_simd.wasm"
+    ]
+  },
+  "@jsquash/oxipng": {
+    "version": "2.3.0",
+    "integrity": "sha512-aQ8wiEp6ztlTMXc+RMt/CG8crU3mEHDU+h+JYkIi6ctMhlh8+Ltj5XwQFfBuyzKYrp8NxaFW80Dp824bqjr+zA==",
+    "registry": "https://registry.npmjs.org/@jsquash/oxipng/-/oxipng-2.3.0.tgz",
+    "upstream": {
+      "url": "jamsinclair/jSquash/packages/oxipng",
+      "type": "git"
+    },
+    "commit": "68a7201e5b4d9703bf65670fb0284d16536dd145",
+    "files": [
+      "LICENSE",
+      "meta.js",
+      "codec/LICENSE.codec.md",
+      "codec/pkg/squoosh_oxipng.js",
+      "codec/pkg/squoosh_oxipng_bg.wasm"
+    ]
+  }
+}
