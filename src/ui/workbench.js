@@ -1,5 +1,6 @@
 import { icon } from './icons.js'
 import { phrases } from './strings.js'
+import { similarityScale } from './similarity-scale.js'
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 const num = (value, fallback) => Number.isFinite(Number(value)) ? Number(value) : fallback
@@ -18,6 +19,9 @@ const selected = (ids, id) => ids.includes(id) ? ' checked' : ''
 const scoreOf = point => Number.isFinite(point?.score) ? point.score : Number.isFinite(point?.similarity) ? point.similarity * 100 : NaN
 const isFull = point => point?.stage === 'full' || point?.verified === true
 const activeJob = state => ['loading','searching','verifying'].includes(state)
+const outputType = format => format.mime==='image/apng'?'APNG':format.ext.toUpperCase()
+const commonTypes = ['JPG','PNG','WEBP','GIF','APNG','MP4','WEBM','AVIF','SVG','SVGZ']
+const discordEncoders = {still:['mozjpeg','oxipng'],animation:['gif'],video:['h264','native-h264']}
 const seconds = value => {
   const t = Math.max(0,Number(value)||0)
   return `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2,'0')}.${Math.floor(t*10)%10}`
@@ -27,6 +31,7 @@ import {installSelectMenu} from './select-menu.js'
 
 export function createWorkbench(root, handlers = {}) {
   installSelectMenu(root)
+  let progressClock
   let theme='system'
   try {theme=localStorage.getItem('optimizer.theme')||theme}catch{}
   function applyTheme(value){
@@ -41,6 +46,7 @@ export function createWorkbench(root, handlers = {}) {
     source:null, formats:[], inventory:null, imports:[], libraryTab:'output', samples:[], sampleIndex:-1, samplePreview:null, points:[], selectedId:null,
     preview:null, previewStale:false, download:null, progress:{state:'idle'}, error:'',
     mode:'size', size:1, unit:'MB', similarity:95, formatsSelected:[], editFormat:'', entryTargetOpen:false,
+    wantedTypes:null, defaultFormats:[], discord:false, moreTypes:false,
     values:{}, locks:{scale:true,fps:true,codec:false}, sampleCount:4, scale:100, fps:0,
     view:'swipe', zoom:'fit', wipe:50, showAll:false, expert:false, continuous:false, concurrency:0, targetEdited:false, expanded:false, playing:false, audio:'muted'
   }
@@ -50,6 +56,10 @@ export function createWorkbench(root, handlers = {}) {
   const el = key => root.querySelector(`[data-el="${key}"]`)
   const formatById = id => state.formats.find(format => format.id === id)
   const trialLabel = point => isFull(point)?'verified':state.source?.animated&&!state.source.vector?'sampled':'trial'
+  const scorePercent=(value,minDigits=0)=>value.toLocaleString(language,{
+    minimumFractionDigits:minDigits,
+    maximumFractionDigits:value>=100?minDigits:clamp(2-Math.floor(Math.log10(100-value)),2,14)
+  })+'%'
   const selectedPoint = () => state.points.find(point => String(point.id) === String(state.selectedId))
   const call = (name,...args) => handlers[name]?.(...args)
   const uiButton = (action,name,ic,cls = 'button subtle',attrs='') => `<button type="button" class="${cls}" data-action="${action}" ${attrs}>${ic ? icon(ic) : ''}<span>${t(name)}</span></button>`
@@ -67,7 +77,7 @@ export function createWorkbench(root, handlers = {}) {
       formats:[...state.formatsSelected], profile, continuous:state.continuous, concurrency:state.concurrency, baseByFormat:Object.fromEntries(Object.entries(state.values).map(([id,values])=>[id,{...values}])), expert:state.expert, locks:{...state.locks}, sampleCount:state.sampleCount
     }
   }
-  const changed = () => { renderActions(); if(state.points.length)renderResults(); call('onSettings',settings()) }
+  const changed = () => { renderActions(); syncPresetButtons(); if(state.points.length)renderResults(); call('onSettings',settings()) }
   let resultMarkup=''
   function shell() {
     resultMarkup=''
@@ -93,7 +103,11 @@ export function createWorkbench(root, handlers = {}) {
             <div class="panel-bar"><h2 id="preview-title">${icon('monitor')}${t('preview')}</h2><div class="panel-actions" data-el="previewTools"></div></div>
             <div class="stage" data-el="stage"></div>
             <div data-el="previewFooter"></div>
-            <div data-el="progress" class="progress-message" role="status" aria-live="polite"></div>
+            <div data-el="progress" class="progress-message" hidden>
+              <div class="search-summary"><strong data-el="progressTitle" role="status"></strong><span data-el="progressNumbers"></span></div>
+              <div data-el="progressDetail" class="search-detail"></div>
+              <progress data-el="progressMeter" hidden></progress>
+            </div>
             <div class="sample-strip" data-el="samples" hidden></div>
           </section>
           <section class="panel results-panel" aria-labelledby="results-title">
@@ -107,6 +121,11 @@ export function createWorkbench(root, handlers = {}) {
           </section>
           <section class="panel settings-panel" aria-labelledby="settings-title">
             <h2 class="sr-only" id="settings-title">${t('settings')}</h2>
+            <div class="output-shortcuts">
+              <details class="output-picker"><summary>${t('outputTypes')} <strong data-el="typeSummary"></strong></summary><div data-el="typeChoices"></div></details>
+              <div class="preset-buttons">${[20,50].map(n=>`<button type="button" class="button subtle" data-action="discord" data-limit="${n}">${n===20?'Discord':'Nitro Basic'} · ${n} ${unitLabel('MB',language)}</button>`).join('')}</div>
+            </div>
+            <p class="hint" data-el="typeHint" hidden>${t('noMatchingTypes')}</p>
             <button type="button" class="entry-target-toggle" data-action="entry-target" aria-controls="compression-settings">${icon('chevron',14)}<span>${t('entryTarget')}</span></button>
             <div class="settings-body" id="compression-settings">
               <fieldset class="goal-picker"><legend class="sr-only">${t('goal')}</legend><div class="goal-tabs" data-el="goal">
@@ -115,7 +134,7 @@ export function createWorkbench(root, handlers = {}) {
               </div></fieldset>
               <div data-el="target"></div>
               <div data-el="searchAction" class="search-action"></div>
-              <details class="format-disclosure"><summary>${t('saveFormat')} <span data-el="formatSummary"></span>${icon('chevron',14)}</summary><div data-el="formats"></div></details>
+              <details class="format-disclosure"><summary>${t('encoders')} <span data-el="formatSummary"></span>${icon('chevron',14)}</summary><div data-el="formats"></div></details>
               <div data-el="formatNotes"></div>
               <details data-el="expert" class="expert"><summary>${icon('tune',15)}<span>${t('expert')}</span>${icon('chevron',15)}</summary><div data-el="expertBody" class="expert-body"></div></details>
             </div>
@@ -192,7 +211,55 @@ export function createWorkbench(root, handlers = {}) {
     el('formats').closest('details').hidden=!state.source
     el('expert').hidden=!state.source
   }
+  function discordIds(){
+    const source=state.source
+    return source?(discordEncoders[source.kind]||discordEncoders.still).filter(id=>id!=='mozjpeg'||!source.hasAlpha):Object.values(discordEncoders).flat()
+  }
+  function syncTypes(){
+    const available=state.formats.filter(f=>f.available!==false && f.supported!==false)
+    if(state.discord){
+      state.formatsSelected=available.filter(f=>discordIds().includes(f.id)).map(f=>f.id)
+    }else if(state.wantedTypes===null){
+      state.formatsSelected=[...state.defaultFormats]
+    }else{
+      state.formatsSelected=state.wantedTypes.flatMap(type=>{
+        const matches=available.filter(f=>outputType(f)===type)
+        const preferred=matches.filter(f=>state.defaultFormats.includes(f.id))
+        return (preferred.length?preferred:matches.slice(0,1)).map(f=>f.id)
+      })
+    }
+    if(!state.formatsSelected.includes(state.editFormat))state.editFormat=state.formatsSelected[0]||''
+  }
+  function renderTypeChoices(){
+    const catalog=(state.source?state.formats:state.inventory)||[]
+    const available=catalog.filter(f=>f.available!==false && f.supported!==false)
+    const types=[...new Set(available.map(outputType))]
+    const picked=state.discord?[...new Set(available.filter(f=>discordIds().includes(f.id)).map(outputType))]:state.wantedTypes
+    const main=commonTypes.filter(type=>types.includes(type))
+    const other=types.filter(type=>!main.includes(type)).sort()
+    const shown=state.moreTypes?[...main,...other]:[...main,...other.filter(type=>picked?.includes(type))]
+    const summary=picked?.filter(type=>!state.source||types.includes(type))
+    el('typeSummary').textContent=summary===undefined?t('auto'):summary?.join(', ')||t('selectFormat')
+    el('typeChoices').innerHTML=`<div class="type-checks"><button type="button" data-action="auto-types" aria-pressed="${picked===null}">${t('auto')}</button>${shown.map(type=>`<label><input type="checkbox" data-output-type="${esc(type)}"${picked?.includes(type)?' checked':''}> ${esc(type)}</label>`).join('')}</div>${other.length?`<button type="button" class="text-button" data-action="more-types">${t(state.moreTypes?'showFormatsLess':'moreFormats')}</button>`:''}`
+    el('typeHint').hidden=!state.source||state.formatsSelected.length>0
+    syncPresetButtons()
+  }
+  function syncPresetButtons(){
+    for(const button of root.querySelectorAll('[data-limit]')){
+      button.setAttribute('aria-pressed',String(state.discord&&state.mode==='size'&&settings().goal.targetBytes===Number(button.dataset.limit)*1e6))
+    }
+  }
+  function commitTypes(){
+    syncTypes();renderFormats();renderExpert();renderActions()
+    call('onOutputChange',settings())
+  }
+  function reflectEncoders(){
+    state.discord=false
+    state.wantedTypes=[...new Set(state.formats.filter(f=>state.formatsSelected.includes(f.id)).map(outputType))]
+    renderTypeChoices()
+  }
   function renderFormats() {
+    renderTypeChoices()
     updateFormatSummary()
     el('formatNotes').innerHTML=formatNotes()
     const formats = state.formats.filter(f=>f.supported!==false && f.available!==false)
@@ -252,14 +319,52 @@ export function createWorkbench(root, handlers = {}) {
   }
   function renderProgress() {
     renderActions()
-    const {state:phase,message,completed,total}=state.progress
-    const active=phase && phase!=='idle'
+    const {state:phase,message,detail,stats,completed,total}=state.progress
     const bar=el('progress')
     bar.dataset.phase=phase
-    bar.hidden=!active; if(!active){ bar.textContent=''; return }
-    const label=localized(message)||t(phase)
-    const count=Number.isFinite(completed)&&Number.isFinite(total)&&total>0?` ${completed}/${total}`:''
-    bar.innerHTML=`<span>${esc(label)}${esc(count)}</span>${activeJob(phase) ? `<progress aria-label="${esc(label)}" ${count?`max="${total}" value="${completed}"`:''}></progress>` : ''}`
+    bar.hidden=!phase || phase==='idle'
+    const running=activeJob(phase)
+    if(running && stats && !stats.finishedAt){
+      progressClock??=setInterval(renderSearchNumbers,500)
+    }else{clearInterval(progressClock);progressClock=undefined}
+    if(bar.hidden)return
+    const label=stats && running && !stats.finishedAt?t('searching'):t(phase)
+    const title=el('progressTitle')
+    if(title.textContent!==label)title.textContent=label
+    const parts=[localized(message)||localized(detail)]
+    if(stats && running && stats.latest && !stats.finishedAt){
+      const last=stats.latest
+      const size=fileBytes(last.bytes,language)
+      parts.push(`${t(last.cached?'cachedVersion':'lastVersion')} ${last.format} · ${last.estimated?'≈ ':''}${size} · ${scorePercent(last.score)}`)
+    }else if(stats && !running){
+      if(Number.isFinite(stats.firstReadyMs))parts.push(`${t('firstReady')} ${duration(stats.firstReadyMs)}`)
+      const decode=selectedPoint()?.decodeMs
+      if(state.download && Number.isFinite(decode))parts.push(`${t('decodeTime')} ${decode.toLocaleString(language,{maximumFractionDigits:1})} ${t('milliseconds')}`)
+    }
+    const details=el('progressDetail')
+    details.textContent=parts.filter(Boolean).join('   ·   ')
+    details.hidden=!details.textContent
+    const meter=el('progressMeter')
+    meter.hidden=!running
+    meter.setAttribute('aria-label',label)
+    if(total>0 && Number.isFinite(completed)){meter.max=total;meter.value=completed}
+    else meter.removeAttribute('value')
+    renderSearchNumbers()
+  }
+  function duration(ms){
+    return `${(ms/1000).toLocaleString(language,{maximumFractionDigits:1})} ${t('seconds')}`
+  }
+  function renderSearchNumbers(){
+    const {stats,completed,total}=state.progress
+    const parts=[]
+    if(stats){
+      const elapsed=(stats.finishedAt??performance.now())-stats.startedAt
+      parts.push(`${t('variantsCount')} ${stats.variants}`,`${t('elapsedTime')} ${duration(elapsed)}`)
+      if(!stats.finishedAt && !stats.continuous && completed>0 && completed<total && elapsed>=500){
+        parts.push(`${t('eta')} ≈ ${duration(elapsed*(total-completed)/completed)}`)
+      }
+    }
+    el('progressNumbers').textContent=parts.join('   ·   ')
   }
   function renderError() {
     const box=el('error'); box.hidden=!state.error
@@ -431,13 +536,17 @@ export function createWorkbench(root, handlers = {}) {
     const valid=points.filter(p=>Number.isFinite(scoreOf(p))&&Number.isFinite(p.bytes)&&p.bytes>=0)
     if(!valid.length)return ''
     const low=Math.min(...valid.map(p=>p.bytes)), high=Math.max(...valid.map(p=>p.bytes))
-    const lowerScore=Math.max(0,Math.floor((Math.min(...valid.map(scoreOf))-2)/5)*5)
     const log=high/Math.max(1,low)>20 && low>0
     const x=(value)=>low===high?50:100*(log?Math.log(Math.max(low,value)/low)/Math.log(high/low):(value-low)/(high-low))
-    const y=(value)=>100*(100-Math.max(lowerScore,value))/(100-lowerScore||1)
     const goal=settings().goal
     const target=goal.mode==='size'?goal.targetBytes:goal.targetSimilarity*100
-    const targetInRange=goal.mode==='size'?target>=low&&target<=high:target>=lowerScore&&target<=100
+    const scores=valid.map(scoreOf)
+    if(goal.mode==='similarity')scores.push(target)
+    const {position:y,ticks}=similarityScale(scores)
+    const targetInRange=goal.mode==='size'?target>=low&&target<=high:target>=0&&target<=100
+    const percent=scorePercent
+    const tickLabels=ticks.map(tick=>`<span style="top:${tick.top}%">${percent(tick.score)}</span>`).join('')
+    const guides=ticks.map(tick=>`<i class="plot-guide" style="top:${tick.top}%"></i>`).join('')
     const targetLabel=`${t(state.mode==='size'?'sizeLimit':'scoreMinimum')} ${goalLabel()}`
     const targetMark=targetInRange ? `<i class="chart-target ${state.mode}" style="${state.mode==='size'?'left':'top'}:${state.mode==='size'?x(target):y(target)}%" title="${targetLabel}"></i>`:''
     const groups=new Map()
@@ -462,8 +571,8 @@ export function createWorkbench(root, handlers = {}) {
     const legendMarkup=[...legend].map(stage=>`<span class="legend-line ${stage}">${t(stage==='full'?'verified':state.source?.animated&&!state.source.vector?'sampled':'trial')}</span>`).join('')
     const normal=valid.filter(p=>String(p.id)!==String(state.selectedId)), current=valid.find(p=>String(p.id)===String(state.selectedId))
     if(current) normal.push(current)
-    return `<figure class="tradeoff"><figcaption><span>${t('simAxis')} ↑</span><span class="curve-legend">${targetInRange?`<span class="legend-line target">${targetLabel}</span>`:''}${legendMarkup}</span></figcaption><div class="plot-row"><div class="plot-y"><span>100%</span><span>${lowerScore}%</span></div><div class="plot-grid">${curves}${targetMark}
-      ${normal.map((p,i)=>`<button type="button" data-point="${esc(p.id)}" tabindex="${current?p===current?0:-1:i===0?0:-1}" class="plot-point ${isFull(p)?'full-point':''} ${String(p.id)===String(state.selectedId)?'active':''}" style="left:${x(p.bytes)}%;top:${y(scoreOf(p))}%" aria-label="${esc(`${p.profile?.format??''}, ${fileBytes(p.bytes,language)}, ${scoreOf(p).toFixed(1)}%`)}" title="${esc(`${p.profile?.format??''} · ${fileBytes(p.bytes,language)} · ${scoreOf(p).toFixed(2)}%`)}"></button>`).join('')}
+    return `<figure class="tradeoff"><figcaption><span>${t('logSimAxis')} ↑</span><span class="curve-legend">${targetInRange?`<span class="legend-line target">${targetLabel}</span>`:''}${legendMarkup}</span></figcaption><div class="plot-row"><div class="plot-y">${tickLabels}</div><div class="plot-grid">${guides}${curves}${targetMark}
+      ${normal.map((p,i)=>`<button type="button" data-point="${esc(p.id)}" tabindex="${current?p===current?0:-1:i===0?0:-1}" class="plot-point ${isFull(p)?'full-point':''} ${String(p.id)===String(state.selectedId)?'active':''}" style="left:${x(p.bytes)}%;top:${y(scoreOf(p))}%" aria-label="${esc(`${p.profile?.format??''}, ${fileBytes(p.bytes,language)}, ${percent(scoreOf(p))}`)}" title="${esc(`${p.profile?.format??''} · ${fileBytes(p.bytes,language)} · ${percent(scoreOf(p))}`)}"></button>`).join('')}
       </div></div><div class="plot-x"><span>${fileBytes(low,language)}</span><span>${t('sizeAxis')} →</span><span>${fileBytes(high,language)}</span></div></figure>`
   }
   function renderResults() {
@@ -484,7 +593,7 @@ export function createWorkbench(root, handlers = {}) {
     const displayed=state.showAll?sorted:sorted.slice(0,8)
     if(p&&!displayed.includes(p)&&!state.showAll) displayed.push(p)
     const fmt=p=>formatById(p.profile?.format)?.label||p.profile?.format||p.format||'—'
-    const pct=p=>Number.isFinite(scoreOf(p))?`${scoreOf(p).toLocaleString(language,{minimumFractionDigits:2,maximumFractionDigits:2})}%`:'—'
+    const pct=p=>Number.isFinite(scoreOf(p))?scorePercent(scoreOf(p),2):'—'
     let choiceReason=''
     const helpOpen=measurements.querySelector('.score-help')?.open
     const profileOpen=measurements.querySelector('.result-profile')?.open
@@ -609,6 +718,11 @@ export function createWorkbench(root, handlers = {}) {
     if(point!==undefined || row!==undefined){choosePoint(point??row);return}
     if(frame!==undefined){state.sampleIndex=Number(frame);state.samplePreview=null;state.preview=null;renderPreview();call('onSample',state.sampleIndex);return}
     switch(action){
+      case 'discord':
+        state.discord=true;state.wantedTypes=null;state.mode='size';state.size=Number(button.dataset.limit);state.unit='MB';state.targetEdited=true
+        renderGoal();commitTypes();break
+      case 'auto-types':state.discord=false;state.wantedTypes=null;commitTypes();$('[data-action="auto-types"]').focus();break
+      case 'more-types':state.moreTypes=!state.moreTypes;renderTypeChoices();$('[data-action="more-types"]')?.focus();break
       case 'open': el('file').click(); break
       case 'entry-target': state.entryTargetOpen=!state.entryTargetOpen;syncEntryTarget();break
       case 'remove': call('onRemove');root.querySelector('[data-action=open]')?.focus();break
@@ -623,7 +737,7 @@ export function createWorkbench(root, handlers = {}) {
       case 'all-formats':{
         const ids=state.formats.filter(f=>f.available!==false&&f.supported!==false).map(f=>f.id)
         state.formatsSelected=ids.every(id=>state.formatsSelected.includes(id))?[]:ids
-        renderFormats();changed();break
+        reflectEncoders();renderFormats();changed();break
       }
       case 'dismiss-error':state.error='';renderError();break
       case 'source-playback':state.sampleIndex=-1;state.samplePreview=null;renderPreview();call('onSample',-1);break
@@ -656,6 +770,14 @@ export function createWorkbench(root, handlers = {}) {
   })
   root.addEventListener('change',event=>{
     const input=event.target,key=input.dataset.el
+    if(input.dataset.outputType){
+      const current=state.discord?[...el('typeChoices').querySelectorAll('[data-output-type]:checked')].map(n=>n.dataset.outputType):state.wantedTypes||[]
+      const types=new Set(current),type=input.dataset.outputType
+      if(input.checked)types.add(type);else types.delete(type)
+      state.discord=false;state.wantedTypes=[...types];commitTypes()
+      el('typeChoices').querySelector(`[data-output-type="${CSS.escape(type)}"]`)?.focus()
+      return
+    }
     if(key==='file'){requestFile(input.files?.[0]);input.value='';return}
     if(key==='theme'){
       applyTheme(input.value)
@@ -676,6 +798,7 @@ export function createWorkbench(root, handlers = {}) {
       const ids=new Set(state.formatsSelected)
       if(input.checked)ids.add(input.dataset.format);else ids.delete(input.dataset.format)
       state.formatsSelected=state.formats.filter(f=>ids.has(f.id)).map(f=>f.id)
+      reflectEncoders()
       if(!ids.has(state.editFormat)&&ids.size){state.editFormat=state.formatsSelected[0];renderExpert()}
       const all=root.querySelector('[data-action="all-formats"]')
       if(all)all.textContent=t(state.formatsSelected.length===state.formats.length?'none':'all')
@@ -762,13 +885,14 @@ export function createWorkbench(root, handlers = {}) {
       const ids=state.formats.filter(f=>f.available!==false&&f.supported!==false).map(f=>f.id)
       const offered=Array.isArray(preferred)?preferred:ids.filter(id=>previous.has(id))
       state.formatsSelected=Array.isArray(preferred)||(!first&&offered.length)?ids.filter(id=>offered.includes(id)):ids
-      state.editFormat=state.formatsSelected.includes(state.editFormat)?state.editFormat:state.formatsSelected[0]||ids[0]||''
+      state.defaultFormats=state.formatsSelected
+      syncTypes()
       state.moreFormats=false
       renderFormats();renderExpert();renderActions()
       if(el('library').open)renderLibrary()
     },
     setImportInventory(inputs){state.imports=Array.isArray(inputs)?inputs:[];if(el('library').open)renderLibrary()},
-    setInventory(inventory){state.inventory=Array.isArray(inventory)?inventory:null;if(el('library').open)renderLibrary()},
+    setInventory(inventory){state.inventory=Array.isArray(inventory)?inventory:null;renderTypeChoices();if(el('library').open)renderLibrary()},
     setSamplePreview(frame){if(state.sampleIndex<0)return;state.samplePreview=frame;renderPreview()},
     setSamples(samples){state.samples=Array.isArray(samples)?samples:[];if(state.sampleIndex>=state.samples.length)state.sampleIndex=-1;renderSamples()},
     setPoints(points,selectedId){

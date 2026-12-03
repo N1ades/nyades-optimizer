@@ -10,6 +10,7 @@ let file=null,meta=null,formats=[],sourceController=null,job=null,selectionJob=n
 let activeOutput=null,selected=null,followsGoal=true,points=new Map(),sampleTimes=[],drawRequest=0,restartTimer=0;
 let sourceUrls=[],outputUrls=[],sampleUrls=[],revision=0,lastSettings=null;
 let sliderJob=null;
+let searchStats=null;
 const version='nyades-optimizer-1.0-metric-5';
 const tr=(en,ru)=>({en,ru});
 const msg=(error)=>error?.message||String(error);
@@ -50,7 +51,8 @@ function cancelSelection(){selectionJob?.abort();selectionJob=null;sampleJob?.ab
 function stop(){
   if(!file)sourceController?.abort();sliderJob?.abort();sliderJob=null;
   clearTimeout(restartTimer);job?.abort();job=null;cancelSelection();
-  ui.setProgress({state:'paused'});
+  if(searchStats)searchStats.finishedAt??=performance.now();
+  ui.setProgress({state:'paused',stats:searchStats});
 }
 function resetUrls(){release(sourceUrls);release(outputUrls);release(sampleUrls);}
 async function demo(type){
@@ -83,7 +85,7 @@ function displayable(url,mime,kind,signal){
 }
 function clearFile(){
   revision++;sourceController?.abort();stop();resetUrls();
-  sourceController=null;lastSettings=null;
+  sourceController=null;lastSettings=null;searchStats=null;
   cancelAnimationFrame(drawRequest);drawRequest=0;
   file=null;meta=null;formats=[];activeOutput=null;selected=null;points=new Map();sampleTimes=[];followsGoal=true;
   ui.setSource(null);ui.setFormats([]);ui.setError('');ui.setProgress({state:'idle'});
@@ -115,7 +117,7 @@ async function openFile(input){
     ui.setInventory([...new Map([...all,...available].map(f=>[f.id,f])).values()]);
     if(m.vectorTiming==='unmeasurable')ui.setError(tr('This SVG uses event-driven timing. The optimizer cannot verify the same playback timeline.','В этом SVG время зависит от событий. Проверить совпадение воспроизведения невозможно.'));
     lastSettings=ui.getSettings();
-    if(m.vectorTiming!=='unmeasurable')void runSearch(lastSettings,ui.usesSuggestedBudget());
+    if(m.vectorTiming!=='unmeasurable'&&lastSettings.formats.length)void runSearch(lastSettings,ui.usesSuggestedBudget());
     else ui.setProgress({state:'idle'});
     if(m.animated&&m.duration>0)void buildStrip(controller);
   }catch(e){
@@ -149,7 +151,10 @@ async function runSearch(settings=ui.getSettings(),suggestedBudget=false){
   if(activeOutput && (!settings.formats.includes(activeOutput.point.profile.format)||!meetsGoal(activeOutput.point,opts.goal))){
     activeOutput=null;selected=null;ui.setSelected(null);ui.setDownload(null);
   }
-  followsGoal=true;lastSettings=settings;ui.setError('');ui.setProgress({state:'searching'});
+  const seen=new Set();
+  const stats={startedAt:performance.now(),variants:0,continuous:settings.continuous};
+  searchStats=stats;
+  followsGoal=true;lastSettings=settings;ui.setError('');ui.setProgress({state:'searching',stats});
   try{
     let extend=false;
     do {
@@ -157,15 +162,22 @@ async function runSearch(settings=ui.getSettings(),suggestedBudget=false){
       const result=await startSearch({...opts,extend,budget:Math.max(12,Math.min(150,opts.formats.length*6)),finalists:Math.max(3,Math.min(8,opts.formats.length)),onFirstResult(point){
         if(!isCurrent(controller)||!followsGoal||activeOutput)return;
         selected=point.id;ui.setPoints(ranked(settings),selected);
-        firstPreview=showResult(point,controller.signal).catch(()=>{});
+        firstPreview=showResult(point,controller.signal).then(()=>{
+          if(isCurrent(controller)&&activeOutput?.point.id===point.id)stats.firstReadyMs??=performance.now()-stats.startedAt;
+        }).catch(()=>{});
       },onUpdate(event){
         if(!isCurrent(controller))return;
-        if(event.type==='candidate')keep(event.candidate);
+        if(event.type==='candidate'){
+          const point=event.candidate;
+          seen.add(point.id);stats.variants=seen.size;
+          stats.latest={format:formats.find(f=>f.id===point.profile.format)?.label??point.profile.format,bytes:point.bytes,score:point.score,estimated:point.stage!=='full'&&meta.animated,cached:point.cached};
+          keep(point);
+        }
         if(event.type==='candidate'||event.type==='progress'||event.type==='start'){
           const stage=event.stage==='full'?'verifying':'searching';
           const pct=Number.isFinite(event.progress)?' '+Math.round(event.progress*100)+'%':'';
           const current=formats.find(f=>f.id===event.profile?.format)?.label;
-          ui.setProgress({state:stage,completed:event.completed,total:event.total,message:current?tr(current+' · '+(stage==='verifying'?'full encode':'trial')+pct,current+' · '+(stage==='verifying'?'полный файл':'проба')+pct):undefined});
+          ui.setProgress({state:stage,stats,completed:event.completed,total:event.total,detail:current?tr(current+' · '+(stage==='verifying'?'full encode':'trial')+pct,current+' · '+(stage==='verifying'?'полный файл':'проба')+pct):undefined});
         }
       }});
       await firstPreview;
@@ -175,7 +187,10 @@ async function runSearch(settings=ui.getSettings(),suggestedBudget=false){
         output=await measureProfile({...opts,profile:result.closest.profile,stage:'full'});
         controller.signal.throwIfAborted();
       }
-      if(output&&followsGoal&&activeOutput?.point.id!==output.id){selected=output.id;ui.setPoints(ranked(settings),selected);await showResult(output,controller.signal);}
+      if(output&&followsGoal&&activeOutput?.point.id!==output.id){
+        selected=output.id;ui.setPoints(ranked(settings),selected);await showResult(output,controller.signal);
+        if(activeOutput?.point.id===output.id)stats.firstReadyMs??=performance.now()-stats.startedAt;
+      }
       controller.signal.throwIfAborted();
       if(!output&&followsGoal){activeOutput=null;selected=result.closest?.id??null;ui.setPoints(ranked(settings),selected);ui.setDownload(null);}
       let status;
@@ -191,12 +206,13 @@ async function runSearch(settings=ui.getSettings(),suggestedBudget=false){
         const error=result.errors[0];ui.setError(tr(result.errors.length+' trial(s) failed. '+error.profile.format+' — '+error.message,'Не удалось завершить '+result.errors.length+' проб. '+error.profile.format+' — '+error.message));
       }
       if(!settings.continuous||result.exhausted||(!result.sampleJobs&&extend)||(!result.candidates.length&&result.errors.length)){
-        ui.setProgress({state:'done',message:status,noSavings});break;
+        stats.finishedAt=performance.now();
+        ui.setProgress({state:'done',message:status,noSavings,stats});break;
       }
       extend=true;
       await new Promise(resolve=>setTimeout(resolve,30));
     }while(!controller.signal.aborted);
-  }catch(e){if(isCurrent(controller)){ui.setProgress({state:'paused'});ui.setError(msg(e));}}
+  }catch(e){if(isCurrent(controller)){stats.finishedAt=performance.now();ui.setProgress({state:'paused',stats});ui.setError(msg(e));}}
   finally{if(job===controller)job=null;}
 }
 async function showResult(point,signal){
@@ -226,14 +242,15 @@ async function showResult(point,signal){
 async function verify(profile,id=null){
   if(!file||!profile)return;
   stop();followsGoal=false;const controller=selectionJob=new AbortController();
-  ui.setProgress({state:'verifying'});ui.setError('');
+  ui.setProgress({state:'verifying',stats:searchStats});ui.setError('');
   try{
     const format=formats.find(f=>f.id===profile.format);if(!format)return;
     const settings=ui.getSettings(),options=jobOptions(settings,controller.signal,[format]);
     const point=await measureProfile({...options,base:{scale:profile.scale,fps:profile.fps,fixedScale:true,fixedFps:true,fixedCodec:true},profile,stage:'full'});
     controller.signal.throwIfAborted();keep(point);selected=point.id;
     ui.setPoints(ranked({...settings,formats:[...new Set([...settings.formats,profile.format])]}),selected);
-    await showResult(point,controller.signal);controller.signal.throwIfAborted();ui.setProgress({state:'done'});
+    await showResult(point,controller.signal);controller.signal.throwIfAborted();
+    ui.setProgress({state:'done',message:tr('Selected file ready.','Выбранный файл готов.'),stats:searchStats});
   }catch(e){if(!controller.signal.aborted){ui.setProgress({state:'idle'});ui.setError(msg(e));}}
   finally{if(selectionJob===controller)selectionJob=null;}
 }
@@ -268,6 +285,22 @@ function settingsChanged(settings){
     },220);
   }
 }
+function outputChanged(settings){
+  if(!file)return;
+  stop();
+  followsGoal=true;
+  lastSettings=settings;
+  const compatible=activeOutput&&settings.formats.includes(activeOutput.point.profile.format)&&meetsGoal(activeOutput.point,goalOf(settings));
+  if(!compatible){
+    selected=null;activeOutput=null;
+    ui.setDownload(null);ui.setPreview(null);release(outputUrls);
+  }
+  ui.setPoints(ranked(settings),selected);
+  searchStats=null;ui.setProgress({state:'idle'});
+  if(settings.formats.length && meta.vectorTiming!=='unmeasurable'){
+    restartTimer=setTimeout(()=>void runSearch(settings,ui.usesSuggestedBudget()),150);
+  }
+}
 async function sample(index){
   sampleJob?.abort();sampleJob=null;release(sampleUrls);
   if(index<0){ui.setSamplePreview?.(null);if(activeOutput)ui.setPreview(activeOutput.view);return;}
@@ -282,5 +315,5 @@ async function sample(index){
     ui.setPreview({url:blobURL(blob,sampleUrls),mime:'image/png',kind:'still',sampled:true,width:resultMeta.width,height:resultMeta.height});
   }catch(e){if(!controller.signal.aborted)ui.setError(msg(e));}
 }
-const ui=createWorkbench(root,{onFile:openFile,onRemove:clearFile,onDemo:demo,onSearch:runSearch,onStop:stop,onSettings:settingsChanged,onPoint:pick,onExport:id=>verify(points.get(id)?.profile,id),onManual:s=>verify(s.profile),onSample:sample});
+const ui=createWorkbench(root,{onFile:openFile,onRemove:clearFile,onDemo:demo,onSearch:runSearch,onStop:stop,onSettings:settingsChanged,onOutputChange:outputChanged,onPoint:pick,onExport:id=>verify(points.get(id)?.profile,id),onManual:s=>verify(s.profile),onSample:sample});
 inventory().then(items=>{ui.setInventory(items);ui.setImportInventory(inputInventory(items));}).catch(e=>ui.setError(msg(e)));

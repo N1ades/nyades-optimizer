@@ -192,8 +192,11 @@ legend{padding:0}
 .tradeoff figcaption{font-size:11px;margin-bottom:5px}
 .tradeoff figcaption span,.plot-x span:nth-child(2){color:var(--muted)}
 .plot-row{display:flex;gap:7px}
-.plot-y{display:flex;flex-direction:column;justify-content:space-between;align-items:end;min-width:30px}
-.plot-grid{position:relative;width:100%;height:96px;border-left:1px solid var(--edge);border-bottom:1px solid var(--edge);background:linear-gradient(to bottom,var(--edge-soft) 1px,transparent 1px) left top/100% 50%,linear-gradient(to right,var(--edge-soft) 1px,transparent 1px) left top/25% 100%}
+.plot-y{position:relative;display:grid;min-width:6ch;flex:none}
+.plot-y span{position:relative;grid-area:1/1;align-self:start;justify-self:end;transform:translateY(-50%);white-space:nowrap;font-variant-numeric:tabular-nums}
+.plot-row{margin-block:12px}
+.plot-grid{position:relative;width:100%;height:200px;border-left:1px solid var(--edge);background:linear-gradient(to right,var(--edge-soft) 1px,transparent 1px) left top/25% 100%}
+.plot-guide{position:absolute;inset-inline:0;border-top:1px solid var(--edge-soft);pointer-events:none}
 .plot-grid::after{content:"";position:absolute;inset:0;border-top:1px solid var(--edge-soft);pointer-events:none}
 .plot-point{position:absolute;width:18px;height:18px;transform:translate(-50%,-50%)!important;background:transparent;border-radius:50%;padding:0;z-index:1}
 .plot-point::after{content:"";position:absolute;inset:5px;border:1.5px solid var(--accent);background:var(--subtle);border-radius:50%}
@@ -362,6 +365,18 @@ td button{font-size:12px;font-weight:620;min-height:24px;padding:1px 5px 1px 0;t
 .is-entry .settings-panel{background:transparent;border:0;margin-top:12px}
 .entry-target-toggle{display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:4px 0;background:transparent;border:0;color:var(--text);font:inherit;font-size:13px;font-weight:550;cursor:pointer}
 .entry-target-toggle[aria-expanded=false] svg{transform:rotate(-90deg)}
+.output-shortcuts,.preset-buttons,.type-checks{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.output-shortcuts{margin:8px 0;align-items:flex-start}
+.output-picker{min-width:0;max-width:100%}
+.output-picker summary,.preset-buttons button,.type-checks label,.type-checks button{border:1px solid var(--edge);border-radius:6px;padding:7px 10px;background:var(--surface);color:var(--text);font:inherit;font-size:13px;cursor:pointer}
+.output-picker summary{overflow-wrap:anywhere}
+.output-picker summary strong{margin-inline-start:.5em}
+.output-picker[open]{flex-basis:100%}
+.output-picker[open] summary{width:fit-content}
+.type-checks{gap:6px;margin:9px 0}
+.type-checks input{accent-color:var(--text)}
+.type-checks label:has(:checked),.type-checks button[aria-pressed=true],.preset-buttons button[aria-pressed=true]{background:var(--text);color:var(--surface)}
+.preset-buttons button{min-height:0}
 .is-entry .settings-body{max-width:440px;margin-bottom:10px;padding:14px 18px;background:var(--surface);border:1px solid var(--edge);border-radius:var(--round)}
 .is-entry .quick-guide{margin:0}
 .is-entry .quick-guide summary{display:list-item;padding-block:10px}
@@ -389,8 +404,10 @@ td button{font-size:12px;font-weight:620;min-height:24px;padding:1px 5px 1px 0;t
 .choice-reason{font-size:13px;margin:6px 20px;color:var(--muted)}
 .work-area:not(.is-entry) .settings-panel{border:0;background:transparent;padding:4px 0}
 .work-area:not(.is-entry) .settings-body{max-width:480px;padding:12px 0}
-.preview-panel .progress-message:not([hidden]){padding:8px 14px;margin:0}
-.has-output .progress-message[data-phase=done]{display:none}
+.preview-panel .progress-message:not([hidden]){padding:10px 16px;margin:0;border-top:1px solid var(--edge-soft);background:var(--surface)}
+.search-summary{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:2px 14px;font-variant-numeric:tabular-nums}
+.search-summary strong{font-size:13px;font-weight:600;color:var(--text)}
+.search-detail{margin-top:3px}
 @media(max-width:600px){
   .preview-panel>.panel-bar:has(.source-bar){flex-wrap:wrap;gap:6px}
   .preview-panel>.panel-bar>.source-bar{flex-basis:100%}
