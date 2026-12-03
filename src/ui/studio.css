@@ -289,7 +289,7 @@ td button{font-size:12px;font-weight:620;min-height:24px;padding:1px 5px 1px 0;t
 .select-menu:focus{outline:none}
 .select-menu [role=option]{position:relative;padding:7px 32px 7px 9px;border-radius:3px;cursor:pointer}
 .select-menu .highlight{background:var(--subtle)}
-.select-menu [aria-selected=true]::after{content:"âœ“";position:absolute;right:9px}
+.select-menu [aria-selected=true]::after{content:"\2713";position:absolute;right:9px}
 .select-menu [aria-disabled=true]{opacity:.5}
 @media(max-width:760px){
   .mast-inner{min-height:58px;flex-wrap:wrap;gap:6px 12px;padding-block:9px}
@@ -334,3 +334,22 @@ td button{font-size:12px;font-weight:620;min-height:24px;padding:1px 5px 1px 0;t
 .expert summary svg:first-child{display:none}
 .source-bar .remove-button{background:transparent;color:var(--muted);border:1px solid var(--edge)}
 .source-bar .remove-button:hover{background:var(--subtle);color:var(--text)}
+.work-area.is-entry{max-width:860px;padding-top:clamp(20px,7vh,72px)}
+.is-entry .studio-layout{grid-template-columns:minmax(0,1fr);grid-template-areas:"preview" "settings";gap:0}
+.is-entry .preview-panel>.panel-bar,.is-entry .settings-panel>.panel-bar{display:none}
+.is-entry .stage{height:clamp(236px,35vh,360px)}
+.is-entry .import-callout h2{font-size:clamp(23px,3vw,36px);line-height:1.12;letter-spacing:-.04em}
+.is-entry .stage .import-callout p{max-width:48ch;text-wrap:pretty}
+.is-entry .examples{justify-content:center;flex-wrap:wrap}
+.is-entry .settings-panel{background:transparent;border:0;margin-top:12px}
+.entry-target-toggle{display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:4px 0;background:transparent;border:0;color:var(--text);font:inherit;font-size:13px;font-weight:550;cursor:pointer}
+.entry-target-toggle[aria-expanded=false] svg{transform:rotate(-90deg)}
+.is-entry .settings-body{max-width:440px;margin-bottom:10px;padding:14px 18px;background:var(--surface);border:1px solid var(--edge);border-radius:var(--round)}
+.is-entry .quick-guide{margin:0}
+.is-entry .quick-guide summary{display:list-item;padding-block:10px}
+.is-entry .progress-message:not([hidden]){margin:0;padding:12px 18px}
+@media(max-width:550px){
+  .work-area.is-entry{padding-top:20px}
+  .is-entry .import-button{min-height:44px}
+  .is-entry .examples{flex-direction:column;align-items:center;gap:6px;padding-block:12px}
+}

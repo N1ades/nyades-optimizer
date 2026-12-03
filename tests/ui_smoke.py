@@ -62,7 +62,7 @@ def test_workbench(capture_dir=None):
             page.route("**/src/main.js", lambda route: route.fulfill(content_type="text/javascript", body=CONTROLLER))
             page.goto(f"http://127.0.0.1:{server.server_port}")
             by = page.get_by_role
-            expect(by("button", name="Compress file")).to_be_disabled()
+            expect(by("button", name="Compress file")).to_be_hidden()
             expect(by("heading", name="Make your file smaller")).to_be_visible()
             if capture_dir:
                 page.screenshot(path=capture_dir / "desktop-initial.png")

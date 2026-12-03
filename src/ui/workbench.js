@@ -38,7 +38,7 @@ export function createWorkbench(root, handlers = {}) {
   const state = {
     source:null, formats:[], inventory:null, imports:[], libraryTab:'output', samples:[], sampleIndex:-1, samplePreview:null, points:[], selectedId:null,
     preview:null, previewStale:false, download:null, progress:{state:'idle'}, error:'',
-    mode:'size', size:1, unit:'MB', similarity:95, formatsSelected:[], editFormat:'',
+    mode:'size', size:1, unit:'MB', similarity:95, formatsSelected:[], editFormat:'', entryTargetOpen:false,
     values:{}, locks:{scale:true,fps:true,codec:false}, sampleCount:4, scale:100, fps:0,
     view:'swipe', zoom:'fit', wipe:50, showAll:false, expert:false, continuous:false, concurrency:0, targetEdited:false, expanded:false, playing:false, audio:'muted'
   }
@@ -80,7 +80,7 @@ export function createWorkbench(root, handlers = {}) {
             <select data-el="language" aria-label="${t('language')}"><option value="en" data-label="English">EN</option><option value="ru" data-label="Русский">RU</option></select>${icon('chevron',13)}
           </label>
         </div></div></header>
-      <main class="work-area">
+      <main class="work-area" data-el="workArea">
         <details class="quick-guide"><summary>${t('guide')}</summary><ol>${['guideOpen','guideTarget','guideSave'].map(key=>`<li>${t(key)}</li>`).join('')}</ol></details>
         <div data-el="error" class="error-banner" role="alert" hidden></div>
         <div class="studio-layout">
@@ -88,18 +88,20 @@ export function createWorkbench(root, handlers = {}) {
             <div class="panel-bar"><h2 id="preview-title">${icon('monitor')}${t('preview')}</h2><div class="panel-actions" data-el="previewTools"></div></div>
             <div class="stage" data-el="stage"></div>
             <div data-el="previewFooter"></div>
+            <div data-el="entryProgress"></div>
             <div class="sample-strip" data-el="samples" hidden></div>
           </section>
           <section class="panel settings-panel" aria-labelledby="settings-title">
             <div class="panel-bar"><h2 id="settings-title">${icon('tune')}${t('settings')}</h2></div>
-            <div class="settings-body">
+            <button type="button" class="entry-target-toggle" data-action="entry-target" aria-controls="compression-settings" hidden>${icon('chevron',14)}${t('entryTarget')}</button>
+            <div class="settings-body" id="compression-settings">
               <fieldset class="goal-picker"><legend class="sr-only">${t('goal')}</legend><div class="goal-tabs" data-el="goal">
                 <label><input type="radio" name="goal-mode" value="size">${icon('box',16)}<span>${t('size')}</span></label>
                 <label><input type="radio" name="goal-mode" value="similarity">${icon('eye',17)}<span>${t('similarity')}</span></label>
               </div></fieldset>
               <div data-el="target"></div>
               <div data-el="searchAction" class="search-action"></div>
-              <div data-el="progress" class="progress-message" role="status" aria-live="polite"></div>
+              <div data-el="workProgress"><div data-el="progress" class="progress-message" role="status" aria-live="polite"></div></div>
               <a class="result-jump" href="#results-title" data-el="resultJump" hidden>${t('showResult')} ↓</a>
               <details class="format-disclosure"><summary>${t('saveFormat')} <span data-el="formatSummary"></span>${icon('chevron',14)}</summary><div data-el="formats"></div></details>
               <div data-el="formatNotes"></div>
@@ -266,13 +268,20 @@ export function createWorkbench(root, handlers = {}) {
       const value=oldFocus.dataset[key];return value===undefined?'':`[data-${key}="${CSS.escape(value)}"]`
     }).find(Boolean):''
     const source=state.source, stage=el('stage'), footer=el('previewFooter')
+    const area=el('workArea'), guide=$('.quick-guide')
+    area.classList.toggle('is-entry',!source)
+    if(!source && guide!==area.lastElementChild)area.append(guide)
+    if(source && guide!==area.firstElementChild)area.prepend(guide)
+    const progressHost=el(source?'workProgress':'entryProgress')
+    if(el('progress').parentElement!==progressHost)progressHost.append(el('progress'))
+    syncEntryTarget()
     const tools=el('previewTools')
     state.playing=false
     el('previewPanel').classList.toggle('expanded',state.expanded)
     document.body.classList.toggle('has-expanded',state.expanded)
     stage.classList.toggle('empty-stage',!source)
     if (!source) {
-      stage.innerHTML=`<div class="import-callout"><span class="import-glyph">${icon('upload',25)}</span><h3>${t('drop')}</h3><p>${t('dropHint')}</p>${uiButton('open','open','upload','button import-button')}</div>`
+      stage.innerHTML=`<div class="import-callout"><h2>${t('drop')}</h2><p>${t('dropHint')}</p>${uiButton('open','open','upload','button import-button')}</div>`
       tools.innerHTML=''
       footer.innerHTML=`<div class="examples"><span>${t('try')}</span><div>${['still','animation','video'].map((type,i)=>`<button class="sample-choice" type="button" data-demo="${type}">${icon(['photo','frames','video'][i],15)}${t(type)}</button>`).join('')}</div></div>`
       renderSamples(); return
@@ -508,6 +517,13 @@ export function createWorkbench(root, handlers = {}) {
     if(!file)return
     state.error=''; renderError(); call('onFile',file)
   }
+  function syncEntryTarget(){
+    const toggle=$('[data-action="entry-target"]')
+    toggle.hidden=Boolean(state.source)
+    toggle.setAttribute('aria-expanded',String(state.entryTargetOpen))
+    $('.settings-body').hidden=!state.source && !state.entryTargetOpen
+    el('searchAction').hidden=!state.source
+  }
   root.addEventListener('click', event=>{
     const button=event.target.closest('button,[data-action],tr[data-row]')
     if(!button || button.disabled)return
@@ -518,6 +534,7 @@ export function createWorkbench(root, handlers = {}) {
     if(frame!==undefined){state.sampleIndex=Number(frame);state.samplePreview=null;state.preview=null;renderPreview();call('onSample',state.sampleIndex);return}
     switch(action){
       case 'open': el('file').click(); break
+      case 'entry-target': state.entryTargetOpen=!state.entryTargetOpen;syncEntryTarget();break
       case 'remove': call('onRemove');root.querySelector('[data-action=open]')?.focus();break
       case 'library': renderLibrary();el('library').showModal();break
       case 'dismiss-library':el('library').close();break
@@ -654,6 +671,7 @@ export function createWorkbench(root, handlers = {}) {
     },
     setProfile:restoreProfile,
     setSource(source){
+      if(source || state.source)state.entryTargetOpen=false
       state.source=source||null;state.samples=[];state.sampleIndex=-1;state.samplePreview=null;state.preview=null;state.previewStale=false;state.download=null
       state.points=[];state.selectedId=null;state.error='';state.showAll=false;state.zoom='fit';state.expanded=false;state.progress={state:'idle'}
       state.fps=0;state.audio='muted'

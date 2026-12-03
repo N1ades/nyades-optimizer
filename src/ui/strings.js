@@ -15,6 +15,7 @@ export const phrases = {
   language: ['Interface language', 'Язык интерфейса'],
   preview: ['Preview', 'Предпросмотр'],
   open: ['Open file', 'Открыть файл'],
+  entryTarget: ['Set a size or quality target first', 'Заранее задать размер или качество'],
   remove: ['Remove file', 'Убрать файл'],
   saveFormat: ['Output format', 'Формат файла'],
   selectFormat: ['Choose a format', 'Выберите формат'],

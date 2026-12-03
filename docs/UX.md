@@ -1,6 +1,6 @@
 # Using the optimizer
 
-Open a local file or try a built-in example. Enter the required file size, choose **Compress file**, then compare and download the result. The **How to use it** guide is available above the workspace. The theme selector in the header offers light, dark and system modes and remembers the selection.
+Open a local file or try a built-in example. Enter the required file size, choose **Compress file**, then compare and download the result. If you already know the limit, use **Set a size or quality target first** before opening the file. The theme selector in the header offers light, dark and system modes and remembers the selection.
 
 Use **Remove file** beside the filename to stop the current job and return to the file picker.
 
@@ -11,7 +11,7 @@ Use **Remove file** beside the filename to stop the current job and return to th
 - **Output format** shows the file types being compared. Expand it to choose encoders.
 - **Advanced settings** includes the selected encoder’s actual parameters. Scale and frame rate are locked by default. A frame rate of zero preserves the source timing. **Encode these settings** measures a particular profile directly. Enable **Keep refining until stopped** for continuing search batches. **Concurrent trials** uses Auto at zero. Auto chooses parallelism from the device and frame size. A manual value limits independent trials, and individual native or desktop codecs can impose a smaller worker limit.
 
-The faded action on first launch becomes available after opening a readable file and selecting an output format. Open **Codec library** to distinguish import support from export choices. The dialog links to the tested inventory and implementation research.
+Open **Codec library** to distinguish import support from export choices. The dialog links to the tested inventory and implementation research.
 
 ## Read the results
 
